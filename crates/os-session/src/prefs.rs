@@ -136,7 +136,8 @@ pub const AUTOSAVE: Combo = Combo {
         "Frequently (every 5 minutes & before risky operations)",
         "Very frequently (every minute & before risky operations)",
     ],
-    default: 2,
+    // GreenLemonStudio: every 5 minutes by default (Lemon Studio: every 10).
+    default: 3,
 };
 
 /// File ▸ Backup: where backups go. "Save to the project data folder if there is one" writes a project with a data

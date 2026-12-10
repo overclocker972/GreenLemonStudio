@@ -116,6 +116,8 @@ pub enum Then {
     Proposal(u64),
     /// A control-plane client asks to save the project to this file: Yes saves it.
     ClientSave(PathBuf),
+    /// GreenLemonStudio: the last session did not close normally; Yes opens this autosave (`crate::recovery`).
+    Recover(PathBuf),
     /// The MIDI file to import (`crate::midi_file`); true: from the piano roll.
     MidiImport(bool),
     /// Where to export a MIDI file; true: the piano roll's channel.
@@ -245,6 +247,18 @@ impl Msg {
 /// Text runs for `Msg::text`: `parts` alternate plain and highlighted, starting plain.
 pub fn spans(parts: &[&str]) -> Vec<(String, bool)> {
     parts.iter().enumerate().filter(|(_, p)| !p.is_empty()).map(|(i, p)| (p.to_string(), i % 2 == 1)).collect()
+}
+
+/// GreenLemonStudio: the crash recovery question (`crate::recovery`): Open (Yes) opens the autosave, Ignore (No) keeps
+/// the new project.
+pub fn recover_msg(autosave: PathBuf) -> Msg {
+    let name = autosave.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let text = spans(&[
+        "La dernière session ne s'est pas fermée normalement.\nOuvrir la dernière sauvegarde automatique ?\n\n",
+        &name,
+    ]);
+    Msg::new(Kind::Question, "Récupération après plantage", text, &[Answer::Yes, Answer::No], Then::Recover(autosave))
+        .labelled(&["Ouvrir", "Ignorer"])
 }
 
 pub enum Body {

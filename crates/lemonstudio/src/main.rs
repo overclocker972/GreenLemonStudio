@@ -750,6 +750,8 @@ impl ApplicationHandler for Shell {
             layout::save_main(m);
         }
         layout::save(&self.app.state);
+        // GreenLemonStudio: a normal exit, nothing to recover at the next start.
+        os_session::recovery::end();
         // Stopped by a signal with changes unsaved: nobody was asked, so they go to a backup.
         #[cfg(unix)]
         if stop_signal::asked() && self.app.unsaved() {
@@ -1910,6 +1912,10 @@ pub fn run() {
     }
     // The windows where the last run left them.
     layout::restore(&mut app.state);
+    // GreenLemonStudio: the last session did not close normally: offer its newest autosave (`os_session::recovery`).
+    if let Some(autosave) = os_session::recovery::begin() {
+        app.show_msg(os_app::dialog::recover_msg(autosave));
+    }
     // How the last update went, and the check for a newer build (release builds; `update`).
     app.update_startup();
     // MIDI devices (spec: ui/midi-settings.md §2): the enabled inputs play the selected channel; master sync goes out.

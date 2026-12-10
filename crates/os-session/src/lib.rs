@@ -13,6 +13,7 @@ pub mod audio_cfg;
 pub mod audio_log;
 pub mod autoscroll;
 pub mod backup;
+pub mod recovery;
 pub mod capture;
 pub mod chords;
 pub mod citrus;

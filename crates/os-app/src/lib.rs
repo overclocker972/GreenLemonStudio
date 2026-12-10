@@ -26,6 +26,7 @@ pub mod auto_close;
 pub mod auto_targets;
 pub use os_session::autoscroll;
 pub use os_session::backup;
+pub use os_session::recovery;
 pub mod backup_ui;
 #[cfg(test)]
 pub mod audio_bench;

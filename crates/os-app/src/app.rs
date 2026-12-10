@@ -2388,6 +2388,11 @@ impl App {
                     self.save_to(p);
                 }
             }
+            Then::Recover(p) => {
+                if reply == Reply::Button(Answer::Yes) {
+                    self.open(p);
+                }
+            }
             Then::Proposal(n) => {
                 let s = &mut self.state;
                 let r = if reply == Reply::Button(Answer::Yes) { crate::control_ui::accept(s, n).map(|_| ()) } else { crate::control::discard(&mut s.session, n) };
