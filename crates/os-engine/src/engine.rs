@@ -3775,11 +3775,13 @@ impl Engine {
                         self.inst_offs.push((if song { self.end_tick } else { u64::MAX }, t.channel, k, voice, Some(t.origin())));
                     }
                     Some(c) => self.inst_offs.push((c, t.channel, k, voice, Some(t.origin()))),
-                    // A step has no end of its own: released with the song (`release_notes`).
+                    // GreenLemonStudio (upstream issue #507): a step (no end of its own) is released one step after it
+                    // starts, as the piano roll shows it. Releasing it only with the song left every step of a hosted
+                    // instrument held: notes that never stopped and voices that piled up to the plugin's cap.
+                    // Sampler channels do not come here, and one-shot plugins (Lemon Drum Sampler) ignore the off.
                     None => {
-                        if let Some(end) = t.end {
-                            self.inst_offs.push((end, t.channel, k, None, Some(t.origin())));
-                        }
+                        let end = t.end.unwrap_or(t.tick + step);
+                        self.inst_offs.push((end, t.channel, k, None, Some(t.origin())));
                     }
                 }
             }
@@ -5890,9 +5892,34 @@ mod tests {
         assert_eq!(ons[1], laws::tick_to_frame(48.0, 96, 130.0, 48000), "{ons:?}");
     }
 
-    // spec: audio/song-structure.md "A note": a step has no end of its own and is released with the song.
+    // GreenLemonStudio (upstream issue #507): the issue's pattern (`-*-*-*-*`) looping on an instrument never leaves
+    // more than one note held, however long it plays: every step gets its note off.
     #[test]
-    fn a_step_on_an_instrument_is_released_with_the_song() {
+    fn looping_steps_never_pile_up_held_notes() {
+        let steps: Vec<Note> = (0..4).map(|i| Note::step(0, 24 + i * 48)).collect();
+        let mut p = project(steps, vec![]);
+        p.channels[0].kind = ChannelKind::Plugin;
+        let mut lib = SampleLibrary::default();
+        let mut e = Engine::new(&p, &mut lib, 48000, PlayMode::Pattern(1));
+        e.set_looping(true);
+        let probe = Arc::new(std::sync::Mutex::new(Probe { log: vec![], held: vec![], at: 0 }));
+        e.set_instrument(0, probe.clone());
+        let mut out = vec![0.0f32; 512 * 2];
+        // About 11 s at 130 BPM: six loops of the one-bar pattern.
+        for _ in 0..1000 {
+            e.process(&mut out);
+        }
+        let log = probe.lock().unwrap().log.clone();
+        let ons = log.iter().filter(|l| l.1).count();
+        let offs = log.iter().filter(|l| !l.1).count();
+        assert!(ons >= 20, "the pattern loops: {ons} notes");
+        assert!(ons - offs <= 1, "{ons} notes on, {offs} off: notes are left held");
+    }
+
+    // GreenLemonStudio (upstream issue #507): a step on an instrument is released one step (a sixteenth) after it
+    // starts, not with the song.
+    #[test]
+    fn a_step_on_an_instrument_is_released_after_one_step() {
         use os_model::{Clip, ClipSource};
         let mut p = song(vec![Note::step(0, 0), long_note(96, 48, 0)], vec![Clip::new(0, 384, 0, ClipSource::Pattern(1))]);
         p.channels[0].kind = ChannelKind::Plugin;
@@ -5905,8 +5932,9 @@ mod tests {
         drop(e);
         let at = |t: u64| laws::tick_to_frame(t as f64, 96, 130.0, 48000);
         let offs: Vec<(u64, u8)> = probe.lock().unwrap().log.iter().filter(|l| !l.1).map(|l| (l.0, l.2)).collect();
-        // The long note ends at its end; the step only on the song's last tick, not after a sixteenth.
-        assert_eq!(offs, vec![(at(144), 60), (at(end - 1), 60)], "song end at tick {end}");
+        // The step ends after a sixteenth (24 ticks at 96 PPQ), the long note at its end; nothing is left for the
+        // song's end.
+        assert_eq!(offs, vec![(at(24), 60), (at(144), 60)], "song end at tick {end}");
     }
 
     /// Truncate swing notes: a swung note with a length keeps its end; without it the whole note moves (spec:
