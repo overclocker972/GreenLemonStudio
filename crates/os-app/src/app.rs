@@ -1442,7 +1442,7 @@ pub struct App {
     pub hits: Vec<Hit>,
     keep: Keep,
     /// Live regions from the last paint.
-    live: Vec<(Live, Rect)>,
+    pub(crate) live: Vec<(Live, Rect)>,
     /// Playback state the frame shows (see `Shown`).
     shown: Shown,
     /// Rects of last frame's overlays (menus, popups...): docked plugin windows are clipped under them.

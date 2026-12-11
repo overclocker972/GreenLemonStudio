@@ -2517,6 +2517,41 @@ mod tests {
         assert_eq!(docks(&a.state).w, STRIP_W);
     }
 
+    /// Issue #513: in Wide alt the name row under the meters kept its height only at the measured mixer height; a
+    /// shorter mixer scaled it down with the meter and cut the names in half. The row is now NAME_ROW tall at any
+    /// height (the meter shrinks by exactly that much against Wide's), and the controls under it stay put.
+    #[test]
+    fn wide_alt_name_row_keeps_its_height() {
+        use crate::views::mixer::NAME_ROW;
+        let mut a = app();
+        let meter_of = |a: &mut App, l: u8, h: f32| {
+            run(a, MCmd::Layout(l));
+            let ws = &mut a.state.wins[crate::app::Win::Mixer.slot().unwrap()];
+            (ws.maxed, ws.rect) = (false, os_ui::Rect::new(100.0, 100.0, 900.0, h));
+            a.state.z = vec![crate::app::Win::Mixer];
+            let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return None };
+            a.paint(&mut c, None);
+            let hit = |h: MHit| a.hits.iter().rev().find(|x| x.action == crate::app::Action::Mix(h)).map(|x| x.rect).unwrap();
+            let (strip, led) = (hit(MHit::Strip(1)), hit(MHit::Led(1)));
+            let meter = a
+                .live
+                .iter()
+                .filter(|(k, r)| *k == crate::app::Live::Meter && r.x >= strip.x && r.right() <= strip.right())
+                .map(|&(_, r)| r)
+                .next_back()
+                .unwrap();
+            Some((meter, led))
+        };
+        for h in [997.0, 600.0, 450.0, 380.0] {
+            let (Some((wide, led_w)), Some((alt, led_a))) = (meter_of(&mut a, WIDE, h), meter_of(&mut a, WIDE_ALT, h)) else { return };
+            assert_eq!(alt.y, wide.y, "height {h}: the meter starts at the same place");
+            assert!((wide.bottom() - alt.bottom() - NAME_ROW).abs() < 0.01, "height {h}: a {NAME_ROW} px name row, got {}", wide.bottom() - alt.bottom());
+            assert!(alt.h > 0.0, "height {h}: some meter is left");
+            assert_eq!(led_w, led_a, "height {h}: the controls under the name row stay put");
+        }
+        run(&mut a, MCmd::Layout(WIDE));
+    }
+
     /// Dock to ▸ (radio) and Allow threaded processing (check), saved in the track; docked strips are drawn after the
     /// master (left) or at the right edge (right) and do not scroll; a separator's gap is 6 px (spec: ui/mixer.md §6.1).
     #[test]

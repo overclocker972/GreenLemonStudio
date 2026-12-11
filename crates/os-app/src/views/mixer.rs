@@ -33,7 +33,8 @@ pub fn layout_strip_w(layout: u8) -> Option<f32> {
     }
 }
 
-/// Height (unscaled) of the name row under the meter in an "alt" layout (Lemon Studio's choice, not measured).
+/// Height of the name row under the meter in an "alt" layout (Lemon Studio's choice, not measured). It does not
+/// scale with the mixer's height, as the meter does: a short mixer keeps the names readable (issue #513).
 pub const NAME_ROW: f32 = 18.0;
 
 /// Whether mixer layout `layout` puts the track names under the peak meters (the "alt" layouts, spec §6.4).
@@ -620,8 +621,9 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     // Meter slot with its tick marks; the selected strip gets a green frame. An "alt" layout shortens it by the
     // name's row under it.
     let names_under = names_under(s.mixer.layout);
-    let meter_y1 = if names_under { METER_Y1 - NAME_ROW } else { METER_Y1 };
-    let meter = Rect::new(mx - 7.5, ly.y(METER_Y0), 16.0, ly.y(meter_y1) - ly.y(METER_Y0));
+    let wide_end = ly.y(METER_Y1);
+    let meter_end = if names_under { wide_end - NAME_ROW } else { wide_end };
+    let meter = Rect::new(mx - 7.5, ly.y(METER_Y0), 16.0, meter_end - ly.y(METER_Y0));
     if lemon {
         ui.c.fill_rrect(meter, lk::r_small(t), ui.t.s(0x191d1e));
         ui.c.fill_rrect(Rect::new(meter.x + 2.0, meter.y + 2.0, 12.0, meter.h - 4.0), 2.5, ui.t.s(0x232729));
@@ -667,7 +669,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     if names_under {
         // "alt" layouts (spec: ui/mixer.md §6.4): the name in a row under the peak meter, across the strip, clipped;
         // the icon (if any) leads it. Lemon Studio's drawing: FL's alt views were not measured.
-        let row = name_row(left, w, ly.y(meter_y1), ly.y(METER_Y1));
+        let row = name_row(left, w, meter_end, wide_end);
         ui.c.push_clip(row);
         let mut x = row.x + 1.0;
         if let Some(ic) = icon {
