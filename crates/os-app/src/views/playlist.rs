@@ -1188,8 +1188,10 @@ fn pattern_notes(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, n: u16, body: Body
 /// setting, and how the clip dims its colours) each column takes the colour of the frames behind it.
 #[allow(clippy::too_many_arguments)]
 fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, col: Color, colours: Option<(&Waves, &dyn Fn(Color) -> Color)>) {
-    let Some(path) = s.session.project.channel(ch).and_then(|chan| chan.sample_path.clone()) else { return };
+    let Some(chan) = s.session.project.channel(ch) else { return };
+    let Some(path) = chan.sample_path.clone() else { return };
     let Some(w) = s.session.samples.wave(&s.session.settings, &path) else { return };
+    let sound = chan.sound;
     let Some(area) = ui.c.paint_bounds() else { return };
     // A reversed clip is drawn from its window's end backwards, and a pitch that changes the speed runs through the
     // sample that much faster, stopping at the window's end: the drawing shows what plays (spec:
@@ -1204,6 +1206,9 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
         (ms <= w1 - w0 + 1e-9).then_some(if rev { w1 - ms } else { w0 + ms })
     };
     let frames_per_ms = f64::from(w.rate) / 1000.0;
+    // The played sample's millisecond in the file (backwards while the channel's sample settings reverse it, #502).
+    let file_len = w.frames as f64 / frames_per_ms;
+    let file = move |ms: f64| pl::file_ms(&sound, file_len, ms);
     let br = body.r;
     let mid = f64::from(br.y) + f64::from(br.h) / 2.0;
     let amp = f64::from(br.h / 2.0 - 2.0);
@@ -1238,8 +1243,8 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
     };
     // Peaks from `da` to `db` px into the body.
     let range = |da: f64, db: f64| -> Option<(f32, f32)> {
-        let ms_a = at(da)?;
-        let ms_b = at(db).unwrap_or(if rev { w0 } else { w1 });
+        let ms_a = file(at(da)?);
+        let ms_b = file(at(db).unwrap_or(if rev { w0 } else { w1 }));
         let (ms_a, ms_b) = (ms_a.min(ms_b), ms_a.max(ms_b));
         let fa = (ms_a * frames_per_ms).max(0.0) as usize / w.per;
         let fb = ((ms_b * frames_per_ms).max(0.0) as usize / w.per).max(fa + 1);
@@ -1288,7 +1293,7 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
     let tones = colours.filter(|(w, _)| w.on()).and_then(|_| s.session.samples.tones(&s.session.settings, &path));
     match (colours, tones) {
         (Some((waves, dim)), Some(tones)) => {
-            let frames = |d: f64| at(d).unwrap_or(if rev { w0 } else { w1 }) * frames_per_ms;
+            let frames = |d: f64| file(at(d).unwrap_or(if rev { w0 } else { w1 })) * frames_per_ms;
             ui.c.fill_polygon_columns(&outline, &mut |x| {
                 let d = ((f64::from(x) - body.x) / px).floor() * px;
                 let (fa, fb) = (frames(d), frames(d + px));

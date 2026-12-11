@@ -400,6 +400,14 @@ pub fn audio_ticks(s: &crate::session::Session, ch: &os_model::Channel) -> f64 {
     ticks / os_engine::laws::cents_rate(cents)
 }
 
+/// The millisecond of a channel's sample file that a clip shows at the played sample's millisecond `ms`, the file
+/// lasting `file_len` ms: while the channel's sample settings reverse the sample (`SampleFx::REVERSE`, the Lemon
+/// Sampler's "Reverse") the played sample is the file backwards, so the clip draws it backwards too (Lemon Studio
+/// issue #502). Start and length cuts are not drawn, as before.
+pub fn file_ms(sound: &os_model::ChannelSound, file_len: f64, ms: f64) -> f64 {
+    if sound.fx.flags & os_model::SampleFx::REVERSE != 0 { (file_len - ms).max(0.0) } else { ms }
+}
+
 /// Seconds the channel's sample lasts (0 while its waveform is not loaded).
 pub fn sample_secs(s: &crate::session::Session, ch: &os_model::Channel) -> f64 {
     ch.sample_path.as_deref().and_then(|p| s.samples.wave(&s.settings, p)).map_or(0.0, |w| w.secs())
@@ -1183,7 +1191,20 @@ pub fn fresh_clip(s: &crate::session::Session, src: ClipSource, len: u32) -> Cli
     c
 }
 
+#[cfg(test)]
+mod tests {
+    use super::file_ms;
+    use os_model::{ChannelSound, SampleFx};
 
-
-
-
+    /// Issue #502: a channel whose sample settings reverse the sample draws its clips' waveform backwards.
+    #[test]
+    fn a_reversed_channel_sample_draws_backwards() {
+        let mut sound = ChannelSound::default();
+        assert_eq!((file_ms(&sound, 1000.0, 0.0), file_ms(&sound, 1000.0, 250.0)), (0.0, 250.0));
+        sound.fx.flags |= SampleFx::REVERSE;
+        assert_eq!((file_ms(&sound, 1000.0, 0.0), file_ms(&sound, 1000.0, 250.0), file_ms(&sound, 1000.0, 1000.0)), (1000.0, 750.0, 0.0));
+        // The other flags leave it forward.
+        sound.fx.flags = SampleFx::SWAP | SampleFx::CLIP;
+        assert_eq!(file_ms(&sound, 1000.0, 250.0), 250.0);
+    }
+}
