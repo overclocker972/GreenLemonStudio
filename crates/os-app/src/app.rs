@@ -5961,7 +5961,11 @@ impl App {
                 Drag::Scrub { tick } => {
                     if let Some(g) = self.piano_geom() {
                         let t = g.tick_at(x).max(0.0);
-                        self.scrub(tick, t);
+                        // A move up or down leaves the line where it is: to `scrub` the same tick twice is a press, which
+                        // would stop a note it just jumped over (upstream #305, hknsahin97-coder).
+                        if t != tick {
+                            self.scrub(tick, t);
+                        }
                         self.drag = Some(Drag::Scrub { tick: t });
                         self.state.piano.overlay = Some(Overlay::Scrub(t));
                     }
@@ -16809,6 +16813,15 @@ mod tests {
         assert_eq!(app.scrub_notes.len(), 2, "back on them");
         app.mouse_up();
         assert!(app.scrub_notes.is_empty(), "they stop with the button");
+        // Jumped over in one move, the chord sounds until the line moves on: up or down is not a move of the line.
+        app.mouse_move(r.x - 50.0, r.cy());
+        app.mouse_down();
+        assert!(app.scrub_notes.is_empty(), "before the notes");
+        app.mouse_move(r.right() + 200.0, r.cy());
+        assert_eq!(app.scrub_notes.len(), 2, "passed in one jump");
+        app.mouse_move(r.right() + 200.0, r.cy() - 100.0);
+        assert_eq!(app.scrub_notes.len(), 2, "moving up keeps what it jumped over");
+        app.mouse_up();
     }
 
     /// Alt+right and the Playback tool play the other channels' notes of the pattern too, while the ghost notes are

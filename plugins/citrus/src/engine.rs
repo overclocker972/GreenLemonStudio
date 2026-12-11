@@ -499,7 +499,8 @@ mod tests {
         c.set_channel(0.5, 1.0);
         let right = settle(&mut c);
         assert!(right[0] < 1e-6, "{right:?}");
-        assert!((right[1] - 0.5 * plain[1] * std::f32::consts::SQRT_2).abs() < 1e-3, "{right:?} {plain:?}");
+        // Panned hard, a side keeps the level it has centred (FL's Sytrus, #305), so half volume gives half of it.
+        assert!((right[1] - 0.5 * plain[1]).abs() < 1e-3, "{right:?} {plain:?}");
         // The note's own pan of -1 brings it back to the centre.
         let id = c.notes[0].id;
         c.note_pan(id, -1.0);
@@ -527,6 +528,26 @@ mod tests {
         let mods = |c: &Citrus, i: usize| c.notes[i].voices.iter().map(|v| (v.levels.mod_x, v.levels.mod_y)).collect::<Vec<_>>();
         assert!(!mods(&c, 0).is_empty() && mods(&c, 0).iter().all(|&m| m == (0.25, -0.5)), "{:?}", mods(&c, 0));
         assert!(mods(&c, 1).iter().all(|&m| m == (0.0, 0.0)), "{:?}", mods(&c, 1));
+    }
+
+    /// Centred, a note is as loud in each channel as it is on its own side panned hard; the far side is silent there
+    /// (upstream #305: the constant power split put a centred note 3 dB under FL's Sytrus).
+    #[test]
+    fn a_centred_note_is_at_full_level_in_both_channels() {
+        let peaks = |pan: f32| {
+            let mut c = Citrus::new(48000);
+            c.set_state(default_patch());
+            let levels = Levels { vol: 1.0, pan, pitch: 0.0, mod_x: 0.0, mod_y: 0.0 };
+            c.note_on(NoteOn { levels, velocity: 100.0 / 128.0, release: 0.5 });
+            let (mut l, mut r) = (vec![0.0f32; 4800], vec![0.0f32; 4800]);
+            c.render(&mut l, &mut r);
+            let peak = |x: &[f32]| x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            (peak(&l), peak(&r))
+        };
+        let (cl, cr) = peaks(0.0);
+        assert!(cl > 0.0 && (cl - cr).abs() < 1e-3 * cl, "{cl} {cr}");
+        let (hl, hr) = peaks(-1.0);
+        assert!((hl - cl).abs() < 0.05 * cl && hr < 1e-4 * cl, "{hl} {hr} {cl}");
     }
 
     /// An edit is heard on the playing note; one that uses another module stops it.

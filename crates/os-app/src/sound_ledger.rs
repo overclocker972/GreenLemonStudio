@@ -223,7 +223,8 @@ fn scenario_sends_and_panning() -> (Project, crate::plugins::Plugins) {
 /// Golden sound ledger (recorded 2026-11-27 on main). Update only with an explicit dated reason.
 const LEDGER: &[Entry] = &[
     Entry { name: "trio_chord", rms_l_db: -13.091, rms_r_db: -13.091, peak_l_db: -3.408, peak_r_db: -3.408, hf_ratio_db: -27.370 },
-    Entry { name: "citrus_fx_chain", rms_l_db: -6.123, rms_r_db: -5.262, peak_l_db: -0.230, peak_r_db: -0.220, hf_ratio_db: -28.433 },
+    // 2026-12-11: Citrus's pan law now keeps a centred voice at full level in both channels (upstream #305), +~2 dB RMS.
+    Entry { name: "citrus_fx_chain", rms_l_db: -4.046, rms_r_db: -3.503, peak_l_db: -0.220, peak_r_db: -0.220, hf_ratio_db: -28.224 },
     Entry { name: "sends_and_panning", rms_l_db: -11.985, rms_r_db: -15.088, peak_l_db: -5.433, peak_r_db: -5.271, hf_ratio_db: -24.729 },
 ];
 
