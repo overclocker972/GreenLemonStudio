@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
@@ -246,6 +247,8 @@ pub mod timesig;
 pub use os_session::transport;
 pub use os_session::typein;
 pub mod typein_ui;
+pub mod glass;
+pub mod video_wall;
 pub mod views;
 pub mod wallpaper;
 pub mod waves;

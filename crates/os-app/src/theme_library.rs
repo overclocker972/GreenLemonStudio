@@ -491,12 +491,16 @@ impl App {
         self.invalidate();
     }
 
-    /// The Themes tiles: the Lemon and Citrus themes, the built-in themes, then the user's (`user_dir`).
+    /// The Themes tiles: the Lemon ("Original") and Citrus themes, the built-in themes, then the user's (`user_dir`).
     pub fn theme_list(&mut self) {
         let st = &mut self.state.settings;
         st.themes = os_theme::Design::ALL
             .iter()
-            .map(|d| (d.name().to_string(), os_theme::design::skin_text(*d)))
+            // GreenLemonStudio: the stock Lemon look is offered as "Original" next to the pink themes.
+            .map(|d| {
+                let name = if *d == os_theme::Design::Lemon { os_theme::glstudio::ORIGINAL } else { d.name() };
+                (name.to_string(), os_theme::design::skin_text(*d))
+            })
             .chain(os_theme::presets::PRESETS.iter().map(|(n, t)| (n.to_string(), t.to_string())))
             .collect();
         st.user_from = st.themes.len();

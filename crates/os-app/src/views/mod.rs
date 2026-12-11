@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -183,7 +184,10 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     let work = Rect::new(left, top, w - left, h - top);
     let docked = s.docked();
     // spec: ui/flstheme.md §3 (BackMode, BackPicFilename); no watermark over a picture (`wallpaper`).
-    if docked.is_none() && !crate::wallpaper::paint(ui, work) {
+    if docked.is_some() {
+        // GreenLemonStudio: an animated wallpaper no one sees stops decoding.
+        crate::wallpaper::idle();
+    } else if !crate::wallpaper::paint(ui, work) {
         let wm = ui.t.watermark;
         icons::logo(ui.c, work.cx(), work.cy() + 40.0, 170.0, wm);
         let version = format!("Lemon Studio v{}", crate::version::staged());
@@ -215,6 +219,9 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
         // maximized one has nothing behind it to show.
         let inactive = i + 1 != s.z.len() && !s.is_max(win) && crate::prefs::index(&crate::prefs::TRANSPARENT_WINDOWS) == 1;
         let opacity = s.motion.borrow_mut().window_opacity(win, None, inactive, a);
+        // Liquid Glass (GreenLemonStudio): a floating window is a little see-through too, and lit along its top.
+        let glass = !s.is_max(win) && crate::glass::on();
+        let opacity = if glass { opacity * crate::glass::SEE } else { opacity };
         let behind = (opacity < 1.0 && ui.c.visible(a)).then(|| ui.c.begin_layer(a, false));
         match win {
             Win::Playlist => ui.part(Seg::Win(win), a, |ui| playlist::paint(ui, s, r, f)),
@@ -246,6 +253,9 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
         browser::paint_drop_glows(ui, s, win);
         if let Some(l) = behind {
             ui.c.end_layer(l, opacity);
+        }
+        if glass && ui.c.visible(r) {
+            crate::glass::sheen(ui.c, r);
         }
         ui.c.pop_clip();
         ui.win = None;

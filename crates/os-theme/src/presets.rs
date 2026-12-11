@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -9,13 +10,22 @@
 // `.flstheme` files from the `themes` folder in Lemon Studio's user folder (`os_paths::user_dir`).
 
 macro_rules! presets {
-    ($($name:literal),* $(,)?) => {
+    ($($name:literal $(=> $file:literal)?),* $(,)?) => {
         /// (name, theme text), dark themes first.
-        pub const PRESETS: &[(&str, &str)] = &[$(($name, include_str!(concat!("../themes/", $name, ".flstheme"))),)*];
+        pub const PRESETS: &[(&str, &str)] = &[$(($name, presets!(@text $name $(, $file)?)),)*];
     };
+    (@text $name:literal) => { include_str!(concat!("../themes/", $name, ".flstheme")) };
+    // A name with accents reads from a plain ASCII file name (portable across file systems).
+    (@text $name:literal, $file:literal) => { include_str!(concat!("../themes/", $file, ".flstheme")) };
 }
 
 presets!(
+    // GreenLemonStudio's own themes first (`crate::glstudio`).
+    "Rose nuit",
+    "Sombre",
+    "Green Lemon",
+    "Rose pâle" => "Rose pale",
+    "Clair",
     "Graphite",
     "Frost",
     "Persimmon",
@@ -49,7 +59,7 @@ mod tests {
     /// Every built-in theme parses, none is the stock Dark theme (each is its own colours), and all differ.
     #[test]
     fn presets_parse_and_differ() {
-        assert_eq!(PRESETS.len(), 23);
+        assert_eq!(PRESETS.len(), 28);
         let themes: Vec<FlTheme> = PRESETS.iter().map(|(_, t)| FlTheme::parse(t)).collect();
         for (th, (name, _)) in themes.iter().zip(PRESETS) {
             assert!(th.selected.is_some() && th.highlight.is_some() && th.text_color.is_some(), "{name}");

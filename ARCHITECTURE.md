@@ -128,13 +128,23 @@ Une seule liste d'étapes nommées pour tout le projet. Toutes les commandes du 
   - `fl.rs` : fichiers `.flstheme` ;
   - `presets.rs` : 25 thèmes intégrés (`themes/*.flstheme`).
 - `os-app/theme_library.rs`, `theme_adjust.rs` : Réglages > Thème.
-- `os-app/wallpaper.rs` : image de fond (PNG/JPEG) sous les fenêtres, définie par un thème.
+- `os-theme/glstudio.rs` : accent rose pâle `#F4C2D7` et noms des thèmes GLStudio (listés en premier dans
+  `presets.rs`).
+- États survol, enfoncé et désactivé : `os-ui/kit.rs` (`Metrics`, `kit::face`), commun à tous les thèmes.
+- `os-app/glass.rs` : Liquid Glass. Opacité `SEE` des fenêtres flottantes et reflet (`sheen`), appliqués dans
+  `views/mod.rs` après `end_layer`. Coupé si « Réduire la transparence » (lu une fois par session) ou si la
+  fenêtre est agrandie ou détachée. Le défilement par copie (`blit`) du playlist est coupé quand il est
+  translucide.
+- `os-app/wallpaper.rs` : image de fond (PNG/JPEG) d'un thème ou importée, flou et voile (`prefs.rs` :
+  `WALLPAPER_BLUR`, `WALLPAPER_VEIL`, `LIQUID_GLASS`).
+- `os-app/video_wall.rs` : fond animé (vidéo ou GIF). Un thread lit les images décodées par `ffmpeg` et les
+  passe à l'interface (`wallpaper_tick`). Rien sur le thread audio.
 
 ## Points de branchement prévus
 
 | Fonction | Où |
 |---|---|
 | IA (étape 4) | Fait : voir « Assistant IA » ci-dessus (`os-ai`, `os-app/src/ai_ui.rs`). |
-| Thème (étape 5) | `os-theme` (nouveaux thèmes et accent rose), `design.rs` (variantes survol, actif, désactivé), `os-ui` (panneaux translucides et flou), `wallpaper.rs` (vidéo, flou, voile, modes d'affichage) |
+| Thème (étape 5) | Fait : voir « Interface et couleurs » (`glstudio.rs`, `glass.rs`, `video_wall.rs`, `wallpaper.rs`). |
 | Sauvegarde auto et récupération (étape 3) | `os-session/backup.rs`, `prefs.rs` (`AUTOSAVE`), démarrage dans `lemonstudio/main.rs` |
 | Renommage (étape 6) | `os-paths` (`APP`, `LEGACY`), `tools/bundle-app`, titres de fenêtres, `splash.rs`, `menu_bar.rs` |

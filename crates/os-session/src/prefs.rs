@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -388,6 +389,18 @@ pub const TRANSPARENT_MENUS: Check = Check { key: "transparent_menus", label: "T
 /// ui/animations.md §4.9.
 pub const TRANSPARENT_WINDOWS: Combo = Combo { key: "transparent_windows", label: "Transparent windows", choices: &["Off", "On"], default: 0 };
 
+/// General ▸ Display (GreenLemonStudio): windows are drawn as frosted "Liquid Glass" over the workspace and its
+/// wallpaper, unless macOS asks for reduced transparency (Accessibility ▸ Display ▸ Reduce transparency).
+pub const LIQUID_GLASS: Check = Check { key: "liquid_glass", label: "Liquid Glass", default: true };
+
+/// General ▸ Display (GreenLemonStudio): how much the workspace wallpaper (still or animated) is blurred.
+pub const WALLPAPER_BLUR: Combo = Combo { key: "wallpaper_blur", label: "Wallpaper blur", choices: &["Off", "Light", "Strong"], default: 0 };
+
+/// General ▸ Display (GreenLemonStudio): how much the workspace wallpaper fades toward the theme's workspace colour, so
+/// windows over it stay readable.
+pub const WALLPAPER_VEIL: Combo =
+    Combo { key: "wallpaper_veil", label: "Wallpaper veil", choices: &["Off", "Light", "Medium", "Strong"], default: 0 };
+
 /// General ▸ Input: stored and shown only. Lemon Studio has no pen or touch input yet; when it does, these choices are
 /// where it starts. Spec: ui/settings-choices.md "Input: Optimize for (2026-10-16)".
 pub const OPTIMIZE_FOR: Combo =
@@ -621,6 +634,7 @@ pub const CHECKS: &[&Check] = &[
     &FORCE_REFRESHES,
     &THICK_LINES,
     &TRANSPARENT_MENUS,
+    &LIQUID_GLASS,
     &AUTO_CLOSE,
     &SMART_DISABLE,
     &ALIGN_TICK_LENGTHS,
@@ -654,7 +668,7 @@ pub const CHECKS: &[&Check] = &[
     &AUTO_NAME_TRACKS,
 ];
 /// The declared combos.
-pub const COMBOS: &[&Combo] = &[&MAIN_GUI_SCALING, &POPUPS_SCALING, &NOTE_NAMES, &BLACK_NOTES, &AUTOSAVE, &BACKUP_LOCATION, &STARTUP_PROJECT, &COLORFUL_WAVEFORMS, &ANIMATION_REFRESH_RATE, &TRANSPARENT_WINDOWS, &CURSORS_SCALING, &LEGACY_SCALING, &OPTIMIZE_FOR, &RESAMPLING_QUALITY, &PROJECT_DATA_SIZE_WARNING, &TOOLBARS_SCALING, &ASK_DATA_FOLDER, &VELOCITY_LINK, &RELEASE_LINK, &CONTROLLER_TYPE, &SYNC_TYPE, &COUNT_IN_LENGTH, &EXTERNAL_INPUT, &REC_DEPTH];
+pub const COMBOS: &[&Combo] = &[&MAIN_GUI_SCALING, &POPUPS_SCALING, &NOTE_NAMES, &BLACK_NOTES, &AUTOSAVE, &BACKUP_LOCATION, &STARTUP_PROJECT, &COLORFUL_WAVEFORMS, &ANIMATION_REFRESH_RATE, &TRANSPARENT_WINDOWS, &WALLPAPER_BLUR, &WALLPAPER_VEIL, &CURSORS_SCALING, &LEGACY_SCALING, &OPTIMIZE_FOR, &RESAMPLING_QUALITY, &PROJECT_DATA_SIZE_WARNING, &TOOLBARS_SCALING, &ASK_DATA_FOLDER, &VELOCITY_LINK, &RELEASE_LINK, &CONTROLLER_TYPE, &SYNC_TYPE, &COUNT_IN_LENGTH, &EXTERNAL_INPUT, &REC_DEPTH];
 /// The declared value boxes.
 pub const NUMBERS: &[&Number] = &[&MAX_UNDO_LEVELS, &BACKUP_MAXIMUM, &BROWSER_PREVIEW_TRACK, &METRONOME_TRACK, &OMNI_CHANNEL, &MARKER_CHANNEL, &MUTING_CHANNEL, &PERFORMANCE_CHANNEL];
 

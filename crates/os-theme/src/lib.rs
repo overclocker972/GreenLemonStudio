@@ -19,6 +19,7 @@ use std::fmt;
 
 pub mod design;
 pub mod fl;
+pub mod glstudio;
 pub mod presets;
 pub mod waves;
 pub use design::{Design, Style};

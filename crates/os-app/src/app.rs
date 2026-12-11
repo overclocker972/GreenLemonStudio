@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // Copyright (C) 2026 thacer13
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -3253,7 +3254,8 @@ impl App {
             && !self.state.monitor.debug
             && !self.state.motion.get_mut().over_frame(None)
             // A see-through window's pixels aren't its own to move, nor those of what shows through one.
-            && crate::prefs::index(&crate::prefs::TRANSPARENT_WINDOWS) != 1;
+            && crate::prefs::index(&crate::prefs::TRANSPARENT_WINDOWS) != 1
+            && !(crate::glass::on() && !self.state.is_max(Win::Playlist));
         if !can {
             return self.damage_win(Win::Playlist);
         }
@@ -4220,6 +4222,7 @@ impl App {
         self.audio_log.tick(&self.state.session.settings);
         self.update_tick();
         self.ai_tick();
+        self.wallpaper_tick();
         // CPU panel (spec: ui/main-window.md §13) and the Plugin performance monitor: a reading at the panel's refresh
         // rate.
         let now = crate::anim::now();
@@ -11185,6 +11188,9 @@ mod tests {
             app.open_settings(THEME);
             frame(&mut app, &mut c, None);
             assert!(!app.hits.iter().any(|h| h.action == Action::Settings(SAct::Check("Light mode"))));
+            // Below GreenLemonStudio's extra theme tiles: scroll the page to it.
+            app.state.settings.scroll = f32::MAX;
+            frame(&mut app, &mut c, None);
             let r = hit_rect(&app, &Action::Settings(SAct::Check(NOTE_COLORS_CHECK)));
             click(&mut app, &mut c, r);
         } else {
@@ -11212,7 +11218,7 @@ mod tests {
         app.open_settings(THEME);
         let st = &app.state.settings;
         assert_eq!((st.skin_previews.len(), st.theme_previews.len()), (2, PRESETS.len() + 2));
-        assert_eq!(st.themes[..2].iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Lemon", "Citrus"]);
+        assert_eq!(st.themes[..2].iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Original", "Citrus"]);
         assert_eq!((st.skin, st.preset), (1, 1), "Citrus skin, no theme: the Citrus theme's tile");
         // A theme in Citrus, then the Lemon skin keeps it.
         let (name, text) = PRESETS[2];
@@ -11314,11 +11320,11 @@ mod tests {
         app.state.playlist.popup = None;
         // Duplicate, rename, delete.
         app.theme_cmd(ThemeCmd::Duplicate(0));
-        assert_eq!(std::fs::read_to_string(themes.join("Lemon copy.flstheme")).ok().as_deref(), Some(app.state.settings.themes[0].1.as_str()));
+        assert_eq!(std::fs::read_to_string(themes.join("Original copy.flstheme")).ok().as_deref(), Some(app.state.settings.themes[0].1.as_str()));
         let mine = app.state.settings.themes.iter().position(|(n, _)| n == "Mine").unwrap();
         app.theme_cmd(ThemeCmd::Rename(mine));
         assert_eq!(name(&app).as_deref(), Some("Mine"));
-        app.state.settings.name_edit.as_mut().unwrap().text.set("Lemon copy");
+        app.state.settings.name_edit.as_mut().unwrap().text.set("Original copy");
         app.key(&Key::Named(NamedKey::Enter), false, false);
         assert!(app.state.settings.name_edit.is_some(), "a clash with another of the user's themes is refused");
         app.key(&Key::Named(NamedKey::Escape), false, false);

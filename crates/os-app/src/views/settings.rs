@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // Copyright (C) 2026 Samrat Dutta
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
@@ -753,6 +754,10 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                 combo("Main", 64.0, "Pop-ups scaling"),
                 combo("Main", 64.0, "Toolbars scaling"),
                 combo("Off", 64.0, "Transparent windows"),
+                // GreenLemonStudio: Liquid Glass and the wallpaper's blur and veil.
+                Check(crate::prefs::LIQUID_GLASS.label, true),
+                combo("Off", 76.0, crate::prefs::WALLPAPER_BLUR.label),
+                combo("Light", 76.0, crate::prefs::WALLPAPER_VEIL.label),
                 combo(crate::anim::level().name(), 126.0, ANIMATIONS),
                 Slider("Smoothing", 0.2),
                 combo("Ultrasmooth", 126.0, "Animation refresh rate"),

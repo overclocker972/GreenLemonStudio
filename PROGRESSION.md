@@ -78,3 +78,22 @@
   `AddPattern` refusait ; elle prend maintenant le plus petit numéro libre.
 - Vérification : `cargo test --workspace` : 2 879 tests OK (2 863 avant), 0 échec, 62 ignorés ;
   `cargo clippy --workspace --all-targets` propre.
+
+## Étape 5 — Design (11/12/2026)
+- Accent rose pâle `#F4C2D7` et thèmes propres à GLStudio (`os-theme/src/glstudio.rs`, `themes/*.flstheme`) :
+  Rose pâle, Rose nuit, Clair, Sombre, Green Lemon, listés en premier ; « Original » garde le skin Lemon
+  d'origine. Les 23 thèmes d'origine restent disponibles.
+- Liquid Glass (`os-app/src/glass.rs`) : fenêtres flottantes légèrement translucides avec un reflet discret.
+  Option dans les réglages (activée par défaut). Respecte « Réduire la transparence » de macOS ; les fenêtres
+  agrandies ou détachées restent opaques.
+- Fond d'écran importé : image fixe (PNG/JPEG) ou **animée** (vidéo ou GIF, menu « Set animated wallpaper
+  (video / GIF)... »), avec flou (Off/Light/Strong) et voile, conservé d'une session à l'autre
+  (`video_wall.rs`, `wallpaper.rs`). Les vidéos sont décodées par `ffmpeg` (optionnel : `brew install ffmpeg`)
+  sur un thread à part ; sans ffmpeg, un message l'indique et l'image fixe reste possible.
+- Le voile du fond d'écran est **désactivé par défaut** (il teintait les images des thèmes ; un test l'a
+  détecté).
+- Reprise du travail d'une autre IA pendant la coupure : un seul fichier modifié (`os-theme/src/design.rs` :
+  champs et méthode inutilisés, couleurs identiques à l'original, tests aux affirmations fausses). Changement
+  annulé, copie du patch conservée hors du dépôt. Rien d'autre touché, sauvegardes intactes. Son dossier
+  `.freebuff/` (ignoré par git) est laissé en place en attendant l'accord de l'utilisateur.
+- Vérification : `cargo test --workspace` sans échec ; `cargo clippy --workspace --all-targets` propre.

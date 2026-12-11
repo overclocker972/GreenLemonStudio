@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -12,6 +13,10 @@
 // decode, leaves the plain colour. A relative name is the theme file's folder's: a theme taken in from a file (Load
 // theme..., a drop, the user's `themes` folder) has its names made absolute against that file's folder, since the
 // applied theme is kept as `current.flstheme` in the user folder; a name still relative there is that folder's.
+//
+// GreenLemonStudio: a video or GIF file plays in a loop (`crate::video_wall`, decoded by `ffmpeg`), and Settings ▸
+// Display ▸ Wallpaper blur / Wallpaper veil soften the picture and fade it toward the workspace colour so the windows
+// stay readable over it.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -115,34 +120,109 @@ struct Held {
     name: String,
     image: Option<Image>,
     scaled: Option<Image>,
+    /// The blur radius and the veil (colour, amount) the scaled copy was made with.
+    look: (usize, u32, u32),
 }
 
 thread_local! {
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
+    /// The animated wallpaper playing (GreenLemonStudio).
+    static PLAYER: RefCell<Option<crate::video_wall::Player>> = const { RefCell::new(None) };
+    /// A video that did not play (no `ffmpeg`, or it could not decode the file): not tried again until `forget`.
+    static FAILED: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
 /// Drops the picture read last, so the next paint reads its file again (a theme file taken in anew).
 pub fn forget() {
     HELD.with(|h| *h.borrow_mut() = None);
+    FAILED.with(|f| *f.borrow_mut() = None);
+    idle();
+}
+
+/// Stops the animated wallpaper (hidden: a window fills the workspace, or the theme shows no video).
+pub fn idle() {
+    PLAYER.with(|p| *p.borrow_mut() = None);
+}
+
+/// Whether the animated wallpaper has a new frame to show since the last call (`App::wallpaper_tick`).
+pub fn video_fresh() -> bool {
+    PLAYER.with(|p| p.borrow().as_ref().is_some_and(|p| p.take_fresh()))
+}
+
+/// The look Settings ▸ Display asks for at device scale `k` over workspace colour `back`: blur radius, veil colour and
+/// veil amount.
+fn look(k: f32, back: os_theme::Color) -> (usize, u32, u32) {
+    let blur = crate::video_wall::blur_radius(crate::prefs::index(&crate::prefs::WALLPAPER_BLUR), k);
+    let veil = crate::video_wall::veil_amount(crate::prefs::index(&crate::prefs::WALLPAPER_VEIL));
+    (blur, u32::from(back.r) << 16 | u32::from(back.g) << 8 | u32::from(back.b), veil)
+}
+
+/// Draws the video `path` over `work` (`dw` x `dh` device pixels). True while it plays or starts (the plain colour
+/// shows until its first frame, without the watermark); false when it cannot play.
+fn paint_video(ui: &mut Ui, work: Rect, path: PathBuf, (dw, dh): (usize, usize), (blur, color, amount): (usize, u32, u32)) -> bool {
+    if FAILED.with(|f| f.borrow().as_ref() == Some(&path)) {
+        return false;
+    }
+    let want = crate::video_wall::Want { path, w: dw, h: dh, blur, veil: (color, amount) };
+    PLAYER.with(|player| {
+        let mut player = player.borrow_mut();
+        let restart = player.as_ref().is_none_or(|p| {
+            let only_size = crate::video_wall::Want { w: dw, h: dh, ..p.want.clone() } == want;
+            p.want != want && (!only_size || p.may_restart())
+        });
+        if restart {
+            // The old player goes first: its process is stopped before the new one starts.
+            *player = None;
+            *player = crate::video_wall::Player::start(want.clone());
+        }
+        let Some(p) = player.as_mut() else {
+            FAILED.with(|f| *f.borrow_mut() = Some(want.path));
+            return false;
+        };
+        if let Some((fw, fh, px)) = p.frame() {
+            ui.c.image(work, *fw, *fh, px);
+            return true;
+        }
+        if p.ended() {
+            // Nothing decoded: the file is not a video ffmpeg reads.
+            *player = None;
+            FAILED.with(|f| *f.borrow_mut() = Some(want.path));
+            return false;
+        }
+        true
+    })
 }
 
 /// Draws the applied theme's picture over `work` (the workspace right of the browser), covering it. False when the
 /// theme has none or it cannot be read: the plain colour shows.
 pub fn paint(ui: &mut Ui, work: Rect) -> bool {
-    let Some(name) = ui.t.wallpaper.as_deref() else { return false };
+    let Some(name) = ui.t.wallpaper.as_deref() else {
+        idle();
+        return false;
+    };
     let k = ui.c.scale;
     let (dw, dh) = ((work.w * k).round().max(1.0) as usize, (work.h * k).round().max(1.0) as usize);
+    let look = look(k, ui.t.workspace);
+    if crate::video_wall::is_video(name) {
+        let path = resolve(name, crate::user_dir::theme_dir().as_deref());
+        return paint_video(ui, work, path, (dw, dh), look);
+    }
+    idle();
     HELD.with(|held| {
         let mut held = held.borrow_mut();
         if held.as_ref().is_none_or(|h| h.name != name) {
             // Read once per name (a name still relative is the user folder's, where `current.flstheme` is).
             let image = read(&resolve(name, crate::user_dir::theme_dir().as_deref()));
-            *held = Some(Held { name: name.to_string(), image, scaled: None });
+            *held = Some(Held { name: name.to_string(), image, scaled: None, look });
         }
         let h = held.as_mut().expect("just set");
         let Some((w, ht, px)) = &h.image else { return false };
-        if h.scaled.as_ref().is_none_or(|s| (s.0, s.1) != (dw, dh)) {
-            h.scaled = Some((dw, dh, cover(*w, *ht, px, dw, dh)));
+        if h.look != look || h.scaled.as_ref().is_none_or(|s| (s.0, s.1) != (dw, dh)) {
+            let mut scaled = cover(*w, *ht, px, dw, dh);
+            crate::video_wall::blur(dw, dh, &mut scaled, look.0);
+            crate::video_wall::veil(&mut scaled, look.1, look.2);
+            h.scaled = Some((dw, dh, scaled));
+            h.look = look;
         }
         let (sw, sh, spx) = h.scaled.as_ref().expect("just set");
         ui.c.image(work, *sw, *sh, spx);
@@ -152,13 +232,13 @@ pub fn paint(ui: &mut Ui, work: Rect) -> bool {
 
 /// VIEW ▸ Background ▸ (spec: ui/menu-submenus.md §3): Set image wallpaper... picks a PNG or JPEG for the applied
 /// theme's workspace picture; Set background color... ▸ lists the colours of the mixer's Change color... and makes one
-/// the plain workspace (`BackMode` 1, `BackColor`), Default showing the theme's picture again. The HTML document stays
-/// greyed (Lemon Studio draws no HTML).
+/// the plain workspace (`BackMode` 1, `BackColor`), Default showing the theme's picture again. GreenLemonStudio: Set
+/// animated wallpaper... picks a video or GIF that plays in a loop (`crate::video_wall`).
 pub fn items(_: &crate::app::State) -> Vec<crate::playlist::PItem> {
     use crate::playlist::{Cmd, PItem};
     vec![
         PItem::new("Set image wallpaper...", Cmd::Wallpaper),
-        PItem::new("Set dynamic wallpaper / HTML document...", Cmd::Nothing).off(),
+        PItem::new("Set animated wallpaper (video / GIF)...", Cmd::WallpaperVideo),
         PItem::sub("Set background color...", crate::mixer::color_items(Cmd::BackColor)),
     ]
 }
@@ -172,6 +252,21 @@ impl crate::app::App {
         self.file_dialog(dlg);
     }
 
+    /// Each tick: a new frame of the animated wallpaper repaints the workspace (when no window fills it).
+    pub fn wallpaper_tick(&mut self) {
+        if video_fresh() && self.state.docked().is_none() {
+            self.damage_rect(self.state.work_rect());
+        }
+    }
+
+    /// Set animated wallpaper...: a file dialog for a video or GIF (GreenLemonStudio).
+    pub fn wallpaper_video_dialog(&mut self) {
+        let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Open, "Set animated wallpaper", "wallpaper", crate::dialog::Then::Wallpaper)
+            .filter("Video", &crate::video_wall::EXTENSIONS)
+            .start(None);
+        self.file_dialog(dlg);
+    }
+
     /// The applied theme shows picture `path` over the workspace (`BackMode` 2, `BackPicFilename` its absolute name),
     /// live and kept for the next start, as Theme ▸ Adjustments keep their changes.
     pub fn set_wallpaper(&mut self, path: &Path) {
@@ -181,7 +276,11 @@ impl crate::app::App {
         self.theme_edit(text);
         self.theme_store();
         forget();
-        self.state.message = Some(format!("Wallpaper: {}", name.display()));
+        self.state.message = Some(if crate::video_wall::is_video(&name.to_string_lossy()) && crate::video_wall::ffmpeg().is_none() {
+            "Animated wallpaper needs ffmpeg: brew install ffmpeg".to_string()
+        } else {
+            format!("Wallpaper: {}", name.display())
+        });
     }
 
     /// Set background color... ▸: the applied theme's workspace is plain colour `c` (`BackMode` 1, `BackColor` as the
@@ -216,7 +315,7 @@ mod tests {
     fn set_image_wallpaper() {
         let mut app = crate::app::App::new(None);
         let items = items(&app.state);
-        assert_eq!(items.iter().map(|i| (i.label.to_string(), i.enabled)).collect::<Vec<_>>(), [("Set image wallpaper...".to_string(), true), ("Set dynamic wallpaper / HTML document...".to_string(), false), ("Set background color...".to_string(), true)]);
+        assert_eq!(items.iter().map(|i| (i.label.to_string(), i.enabled)).collect::<Vec<_>>(), [("Set image wallpaper...".to_string(), true), ("Set animated wallpaper (video / GIF)...".to_string(), true), ("Set background color...".to_string(), true)]);
         let pic = std::env::temp_dir().join("lemon-wall.png");
         app.set_wallpaper(&pic);
         let text = app.state.fl_text.clone().unwrap();
