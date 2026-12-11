@@ -97,3 +97,17 @@
   annulé, copie du patch conservée hors du dépôt. Rien d'autre touché, sauvegardes intactes. Son dossier
   `.freebuff/` (ignoré par git) est laissé en place en attendant l'accord de l'utilisateur.
 - Vérification : `cargo test --workspace` sans échec ; `cargo clippy --workspace --all-targets` propre.
+
+## Étape 6 — Renommage (11/12/2026)
+- GreenLemonStudio / `glstudio` / `GreenLemonStudio.app` (`com.overclocker972.glstudio`), icône citron vert,
+  crédits Lemon Studio dans « À propos ». Réglages Lemon Studio copiés (jamais déplacés) au premier lancement.
+- Gardés pour la compatibilité : paquet Cargo `lemonstudio`, identifiants `org.lemonstudio.*`, format `.lemon`.
+
+## Étape 7 — Publication (11/12/2026)
+- Licence GPL-3.0 et THIRD-PARTY-NOTICES conservées ; README bilingue FR/EN ; CHANGELOG 1.0.0.
+- Recherche de secrets : aucune clé (seulement une fausse clé de test) ; nom du disque de travail retiré de
+  DECISIONS.md (il reste dans l'historique, commit 106c5302).
+- `GreenLemonStudio-1.0.0.dmg` (15,9 Mo, SHA-256 `f4ceb584…a1a3d5`) construit par `bundle-app` + `dmg.sh`
+  (avec `DEVELOPER_DIR=/Library/Developer/CommandLineTools`, la licence Xcode n'étant pas acceptée).
+- Dépôt **privé** `overclocker972/GreenLemonStudio`, tag et Release `v1.0.0`. Passage en public : en attente de
+  l'accord de l'utilisateur.
