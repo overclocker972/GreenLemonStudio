@@ -111,3 +111,19 @@
   (avec `DEVELOPER_DIR=/Library/Developer/CommandLineTools`, la licence Xcode n'étant pas acceptée).
 - Dépôt **privé** `overclocker972/GreenLemonStudio`, tag et Release `v1.0.0`. Passage en public : en attente de
   l'accord de l'utilisateur.
+
+## v1.0.1 — Vérification des 4 points (11/12/2026)
+- **IA** : `os-ai` 13 tests OK, `ai_ui` 4 tests OK. Seul accès jusque-là : Cmd+I ; ajout de l'entrée
+  **TOOLS ▸ AI assistant...** (Ctrl/Cmd+I). Pas d'appel réel possible ici : il faut une clé API Claude
+  (saisie dans le formulaire, gardée dans le trousseau) ou Ollama installé.
+- **Esthétique au choix** : thèmes GLStudio dans Réglages ▸ Theme, case Liquid Glass et flou/voile du fond
+  d'écran dans Display, fond d'écran image ou animé dans le menu du fond. OK.
+- **Logo vert** : `glstudio.png` et `.icns`, citron vert sur fond vert foncé. OK.
+- **Outils façon FL Studio** : F5–F9 (Playlist, Channel rack, Piano roll, Browser, Mixer), step sequencer,
+  outils du piano roll (arpège, strum, chop, accords, quantize, randomize, LFO, gamme), tapper, clavier tactile.
+  Rien de manquant d'évident.
+- `cargo test --workspace` : 2 889 OK, 0 échec ; clippy propre. Tag et Release `v1.0.1`
+  (`GreenLemonStudio-1.0.1.dmg`, SHA-256 `4ca2dacb…4c09c5`).
+- Réglages Lemon Studio copiés vers `~/Library/Application Support/GreenLemonStudio` (ce que l'app fait au
+  premier lancement). Suppression de l'ancien dossier, de `.freebuff/` et passage du dépôt en public : bloqués
+  par les permissions de Claude Code, à faire par l'utilisateur.
