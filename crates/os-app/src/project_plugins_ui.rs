@@ -26,10 +26,9 @@ impl crate::app::App {
 
     /// With the experimental native host on (Settings > Plugins), the native plugins an opened project names are
     /// hosted by the installed plugins themselves (spec: plugins/fruity-abi.md "Opened projects"): see `host_native`.
+    /// With it on or off, a CLAP plugin of the same name plays a native entry the native host does not (#402).
     pub fn sync_native(&mut self) {
-        if os_session::native::enabled() {
-            self.host_native();
-        }
+        self.host_native_with(os_session::native::enabled());
     }
 
     /// Hosts every plugin channel and filled mixer slot that names a native plugin (its file id, event 201) and has
@@ -39,8 +38,14 @@ impl crate::app::App {
     /// once the scan is over and kept in the project; one that does not start is reported and kept too. An instance
     /// that does not give the file's state back byte for byte keeps the file's bytes on a save (`Hosted::keep_file_state`).
     pub fn host_native(&mut self) {
+        self.host_native_with(true);
+    }
+
+    /// `host_native`, with the native host on or off (`native`): off, only CLAP plugins of the same name play the
+    /// project's native entries (#402).
+    pub fn host_native_with(&mut self, native: bool) {
         let scanning = self.sweep.is_some();
-        self.host(|s| host_native(s, scanning));
+        self.host(|s| host_native(s, scanning, native));
     }
 
     /// The hidden preference changed (or the native host with it): the channels and slots a built-in recreation can
@@ -131,6 +136,22 @@ mod tests {
         };
         crate::plugins::Available { lib: std::sync::Arc::new(NativeStandInLib(desc.clone(), exact)), desc }
     }
+    /// The CLAP build of a plugin that FL also ships as a native plugin of the same name (#402).
+    fn clap_stand_in(name: &str, kind: os_host::Kind) -> crate::plugins::Available {
+        let mut desc = native_stand_in(name, kind, true).desc;
+        desc.format = Format::Clap;
+        desc.path = format!("/Library/Audio/Plug-Ins/CLAP/{name}.clap").into();
+        crate::plugins::Available { lib: std::sync::Arc::new(NativeStandInLib(desc.clone(), true)), desc }
+    }
+
+    /// A native entry's state in the layout that carries the native-host flag, flag set (#402).
+    fn flagged_native_state() -> Vec<u8> {
+        let mut s = vec![0xf8, 0x3e, 0, 0, 0xab, 0xe1, 0x3a, 0x97, 0x1b, 0x5d, 0x7b, 7];
+        s.resize(24, 3);
+        s[19] = 0x81;
+        s
+    }
+
     impl os_engine::Instrument for NativeStandIn {
         fn note_on(&mut self, _: u32, _: u8, _: f32) {}
         fn note_off(&mut self, _: u32, _: u8) {}
@@ -164,6 +185,11 @@ mod tests {
             Some(self.1.clone())
         }
         fn load_state(&mut self, d: &[u8]) -> bool {
+            // A CLAP stand-in (`clap_stand_in`) rejects the native-host flag (bit 7 of byte 19) and a foreign state
+            // (first byte 0xBA), as a CLAP build of an FL native plugin does (#402).
+            if self.0.format == Format::Clap && (d.get(19).is_some_and(|b| b & 0x80 != 0) || d.first() == Some(&0xBA)) {
+                return false;
+            }
             self.1 = d.to_vec();
             if !self.2 {
                 self.1.push(0xEE);
@@ -529,6 +555,94 @@ mod tests {
         assert_eq!(saved.mixer[3].slots[0], Some(SlotPlugin { id: os_model::Id::NONE, name: "Gross Beat".into(), state: vec![7, 8, 9] }));
         // The file's own spelling of the id is kept; the instance's state (its defaults) is written.
         assert_eq!(saved.mixer[4].slots[0], Some(SlotPlugin { id: os_model::Id::NONE, name: "fruity balance".into(), state: vec![0, 0] }));
+    }
+
+    /// #402 (after adaster98's fix): with the native host off, a project's native entries that a CLAP plugin of the
+    /// same name is installed for play on it, started from the file's state with the native-host flag cleared; the
+    /// other native entries are left alone, as before. A save keeps them native entries: an untouched one keeps the
+    /// file's bytes (also when playback moved its state), an edited one writes the CLAP state with the flag set again.
+    #[test]
+    fn native_entries_play_on_their_clap_build_with_the_native_host_off() {
+        let path = std::env::temp_dir().join(format!("openstudio-native-clap-{}.flp", std::process::id()));
+        let mut a = App::new(None);
+        a.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        a.state.session.file = None;
+        a.state.session.path = None;
+        a.state.session.plugins.available = vec![clap_stand_in("Vital", os_host::Kind::Instrument)];
+        a.state.session.plugins.effects = vec![clap_stand_in("Kickstart", os_host::Kind::Effect)];
+        let native = flagged_native_state();
+        let mut cleared = native.clone();
+        cleared[19] = 0x01;
+        let p = a.state.session.project.get_mut();
+        let untouched = crate::projects::add_plugin_channel(p, "Vital");
+        p.channels[untouched].plugin_state = Some(native.clone());
+        let edited = crate::projects::add_plugin_channel(p, "vital");
+        p.channels[edited].plugin_state = Some(native.clone());
+        let sytrus = crate::projects::add_plugin_channel(p, "Sytrus");
+        p.channels[sytrus].plugin_state = Some(vec![4]);
+        p.mixer[2].slots[0] = Some(SlotPlugin { id: os_model::Id::NONE, name: "Kickstart".into(), state: vec![5, 6] });
+        let slot = fx_key(2, 0);
+
+        a.host_native_with(false);
+        assert!(a.state.session.hosted_rows.contains(&untouched) && a.state.session.hosted_rows.contains(&edited), "{:?}", a.state.message);
+        assert_eq!(a.state.session.plugins.state(untouched), Some(cleared.clone()));
+        assert_eq!(a.state.session.plugins.state(slot), Some(vec![5, 6]));
+        assert!(a.state.session.plugins.descriptor(untouched).is_some_and(|d| d.format == Format::Clap));
+        // No same-name CLAP: left alone, not reported missing.
+        assert!(!a.state.session.hosted_rows.contains(&sytrus) && !a.state.session.plugins.native_failed.contains(&sytrus));
+        let msg = a.state.message.clone().unwrap_or_default();
+        assert!(msg.contains("Vital") && msg.contains("Kickstart") && !msg.contains("not installed"), "{msg}");
+
+        // Playback moves the untouched one; the user edits the other row and the slot.
+        assert!(a.state.session.plugins.set_state(untouched, &[42]));
+        let mut changed = cleared.clone();
+        changed[23] = 9;
+        a.state.session.plugins.mark_edited(edited);
+        assert!(a.state.session.plugins.set_state(edited, &changed));
+        a.state.session.plugins.mark_edited(slot);
+        assert!(a.state.session.plugins.set_state(slot, &[13]));
+        a.save_to(path.clone());
+        assert!(a.state.message.as_deref().is_some_and(|m| m.starts_with("Saved")), "{:?}", a.state.message);
+        let saved = os_flp::project::load(&os_flp::FlpFile::parse(&std::fs::read(&path).unwrap()).unwrap()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!((saved.channels[untouched].plugin.as_deref(), saved.channels[untouched].plugin_state.clone()), (Some("Vital"), Some(native)));
+        let mut changed_native = changed;
+        changed_native[19] |= 0x80;
+        assert_eq!((saved.channels[edited].plugin.as_deref(), saved.channels[edited].plugin_state.clone()), (Some("vital"), Some(changed_native)));
+        assert_eq!((saved.channels[sytrus].plugin.as_deref(), saved.channels[sytrus].plugin_state.as_deref()), (Some("Sytrus"), Some(&[4][..])));
+        assert_eq!(saved.mixer[2].slots[0], Some(SlotPlugin { id: os_model::Id::NONE, name: "Kickstart".into(), state: vec![13] }));
+    }
+
+    /// #402: a same-name CLAP plugin that rejects the native entry's state is closed and the entry reported, kept in
+    /// the project and not tried again; with the native host on, the native plugin is preferred over the CLAP one.
+    #[test]
+    fn native_entries_whose_clap_build_rejects_the_state_are_reported() {
+        let mut a = App::new(None);
+        a.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        a.state.session.plugins.available = vec![clap_stand_in("Vital", os_host::Kind::Instrument)];
+        a.state.session.plugins.effects = vec![clap_stand_in("Kickstart", os_host::Kind::Effect)];
+        let p = a.state.session.project.get_mut();
+        let row = crate::projects::add_plugin_channel(p, "Vital");
+        p.channels[row].plugin_state = Some(vec![0xBA, 1]);
+        p.mixer[3].slots[1] = Some(SlotPlugin { id: os_model::Id::NONE, name: "Kickstart".into(), state: vec![0xBA] });
+        let slot = fx_key(3, 1);
+        a.host_native_with(false);
+        assert!(!a.state.session.hosted_rows.contains(&row) && !a.state.session.plugins.hosted.contains_key(&row));
+        assert!(!a.state.session.plugins.hosted.contains_key(&slot));
+        assert!(a.state.session.plugins.native_failed.contains(&row) && a.state.session.plugins.native_failed.contains(&slot));
+        let msg = a.state.message.clone().unwrap_or_default();
+        assert!(msg.contains("did not take the saved state"), "{msg}");
+        a.host_native_with(false);
+        assert!(a.state.session.plugins.hosted.is_empty());
+
+        // Native host on, both builds installed: the native one plays the entry.
+        let mut b = App::new(None);
+        b.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        b.state.session.plugins.available = vec![clap_stand_in("Vital", os_host::Kind::Instrument), native_stand_in("Vital", os_host::Kind::Instrument, true)];
+        let row = crate::projects::add_plugin_channel(b.state.session.project.get_mut(), "Vital");
+        b.host_native_with(true);
+        assert!(b.state.session.plugins.descriptor(row).is_some_and(|d| d.format == Format::Native));
+        assert!(!b.state.session.plugins.hosted[&row].native_entry);
     }
 
     /// The hidden "real native plugins" toggle: a 3x Osc channel and a parametric EQ slot played by the Open

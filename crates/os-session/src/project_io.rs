@@ -225,9 +225,7 @@ pub fn host_tick(ses: &mut Session) {
         crate::slicer::sync_slicer(ses);
         crate::drums::sync_drums(ses);
         crate::soundfont::sync_soundfont(ses);
-        if crate::native::enabled() {
-            crate::project_plugins::host_native(ses, false);
-        }
+        crate::project_plugins::host_native(ses, false, crate::native::enabled());
     }
     crate::control::host::host_commands(ses);
     crate::control::host::sample_loads(ses);

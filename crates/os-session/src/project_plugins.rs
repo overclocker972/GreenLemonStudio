@@ -109,6 +109,17 @@ pub fn store_hosted(proj: &mut Project, plugins: &Plugins) {
             }
             continue;
         }
+        if let Some(h) = plugins.hosted.get(&key).filter(|h| h.native_entry) {
+            // A CLAP playing an FL native entry (#402): the entry stays native. Untouched, it keeps the file's bytes;
+            // edited, it gets the CLAP's state with the file's native-host flag back (`clap_native_state`).
+            if !h.stand_in && !h.keep_file_state {
+                if let Some(state) = plugins.state(key) {
+                    let flagged = id_state(proj, key).is_some_and(has_native_flag);
+                    store_native(proj, key, clap_native_state(state, flagged));
+                }
+            }
+            continue;
+        }
         if !is_wrapped(&d) || plays_fl_slot(proj, key, &d) {
             continue;
         }
@@ -289,6 +300,67 @@ pub fn find_native(list: &[Available], file_id: &str) -> Option<usize> {
     list.iter().position(|a| a.desc.format == Format::Native && a.desc.id.eq_ignore_ascii_case(file_id))
 }
 
+/// The plugin `list` plays a project's native entry `name` (its file id) with: the native plugin itself when the
+/// native host is on (`native`), else a CLAP plugin of the same name, case aside (#402: a plugin shipped both as an FL
+/// native plugin and as a CLAP plugin). The built-in Lemon plugins are left out: their recreations take entries by
+/// their own rules (`has_recreation`). After adaster98's fix for #402.
+pub fn find_native_or_clap(list: &[Available], name: &str, native: bool) -> Option<usize> {
+    native.then(|| find_native(list, name)).flatten().or_else(|| list.iter().position(|a| a.desc.format == Format::Clap && a.desc.name.eq_ignore_ascii_case(name) && !is_builtin(&a.desc)))
+}
+
+/// The header of the native state layout that carries the native-host flag (bit 7 of byte 19), which the CLAP build
+/// of the same plugin rejects (#402, adaster98).
+const NATIVE_STATE_SIGNATURE: &[u8] = &[0xf8, 0x3e, 0, 0, 0xab, 0xe1, 0x3a, 0x97, 0x1b, 0x5d, 0x7b, 7];
+
+/// Whether `data` is in that layout with the native-host flag set.
+fn has_native_flag(data: &[u8]) -> bool {
+    data.len() >= 24 && data.starts_with(NATIVE_STATE_SIGNATURE) && data[19] & 0x80 != 0
+}
+
+/// A native entry's state as its CLAP counterpart reads it: the native-host flag cleared; any other bytes as they are.
+pub fn native_clap_state(data: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if has_native_flag(data) {
+        let mut state = data.to_vec();
+        state[19] &= 0x7f;
+        std::borrow::Cow::Owned(state)
+    } else {
+        std::borrow::Cow::Borrowed(data)
+    }
+}
+
+/// The reverse of [`native_clap_state`]: a CLAP state to write into a native entry, the native-host flag set again
+/// when the file's entry had it (`flagged`) and the state is in that layout.
+pub fn clap_native_state(mut data: Vec<u8>, flagged: bool) -> Vec<u8> {
+    if flagged && data.len() >= 24 && data.starts_with(NATIVE_STATE_SIGNATURE) {
+        data[19] |= 0x80;
+    }
+    data
+}
+
+/// The state the plugin channel or filled mixer slot under hosting key `key` holds in `project`.
+fn id_state(project: &Project, key: usize) -> Option<&[u8]> {
+    match fx_of(key) {
+        None => project.channels.get(key).filter(|c| c.kind == ChannelKind::Plugin).and_then(|c| c.plugin_state.as_deref()),
+        Some((t, k)) => project.mixer.iter().find(|m| m.index == t)?.slots[usize::from(k)].as_ref().map(|s| s.state.as_slice()),
+    }
+}
+
+/// A CLAP instance just created under `key` for a native entry (#402): given the file's state (native-host flag
+/// cleared) and marked as a native entry not edited yet. False when it rejects the state; it is then closed.
+fn start_native_clap(ses: &mut crate::session::Session, key: usize, state: Option<&[u8]>) -> bool {
+    if let Some(state) = state.filter(|s| !s.is_empty()) {
+        if !ses.plugins.set_state(key, &native_clap_state(state)) {
+            ses.plugins.drop_key(key);
+            return false;
+        }
+    }
+    ses.plugins.mark_stand_in(key);
+    if let Some(h) = ses.plugins.hosted.get_mut(&key) {
+        h.native_entry = true;
+    }
+    true
+}
+
 /// A hint-bar list of plugin names: sorted, each once, at most `max` named.
 fn name_list(mut names: Vec<String>, max: usize) -> String {
     names.sort();
@@ -314,8 +386,10 @@ pub fn slot_title(s: &SlotPlugin) -> String {
     }
 }
 
-/// `App::host_native` in the session; `scanning`: a plugin scan is running.
-pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
+/// `App::host_native` in the session; `scanning`: a plugin scan is running; `native`: the native host is on. With it
+/// off only the entries a CLAP plugin of the same name can play are hosted (#402); the others are left alone, as
+/// before.
+pub fn host_native(ses: &mut crate::session::Session, scanning: bool, native: bool) {
     use crate::plugins::fx_key;
     let pending = ses.pending_plugin.map(|(r, _)| r);
     let mut added = (false, false);
@@ -330,6 +404,9 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
                 return None;
             }
             let name = ch.plugin.as_deref().filter(|n| ch.kind == ChannelKind::Plugin && !n.is_empty() && *n != WRAPPER)?;
+            if !native && find_native_or_clap(&ses.plugins.available, name, false).is_none() {
+                return None;
+            }
             Some((r, name.to_string(), ch.plugin_state.clone()))
         })
         .collect();
@@ -337,7 +414,7 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
         if ses.plugins.past_deadline() {
             break;
         }
-        let Some(i) = find_native(&ses.plugins.available, &name) else {
+        let Some(i) = find_native_or_clap(&ses.plugins.available, &name, native) else {
             if !scanning {
                 ses.plugins.native_failed.push(row);
                 missing.push(name);
@@ -347,11 +424,14 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
         if !ses.plugins.instrument_ready(i) {
             continue;
         }
-        match ses.plugins.create_with(row, i, state.as_deref().filter(|s| !s.is_empty())) {
-            Ok(_) => {
+        let clap = ses.plugins.available[i].desc.format == Format::Clap;
+        let start = if clap { None } else { state.as_deref().filter(|s| !s.is_empty()) };
+        let made = ses.plugins.create_with(row, i, start).and_then(|_| if !clap || start_native_clap(ses, row, state.as_deref()) { Ok(()) } else { Err("the CLAP plugin did not take the saved state".to_string()) });
+        match made {
+            Ok(()) => {
                 ses.hosted_rows.push(row);
                 added.0 = true;
-                if !native_round_trips(ses, row, state.as_deref()) {
+                if !clap && !native_round_trips(ses, row, state.as_deref()) {
                     kept.push(name.clone());
                 }
                 hosted.push(name);
@@ -370,6 +450,7 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
         .filter(|&(t, k, s)| {
             let key = fx_key(t, k);
             !s.name.is_empty() && s.name != WRAPPER && s.name != crate::container::CONTAINER && !ses.plugins.hosted.contains_key(&key) && !ses.plugins.native_failed.contains(&key)
+                && (native || find_native_or_clap(&ses.plugins.effects, &s.name, false).is_some())
         })
         .map(|(t, k, s)| (t, k, s.name.clone(), s.state.clone()))
         .collect();
@@ -378,7 +459,7 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
             break;
         }
         let key = fx_key(t, k);
-        let Some(i) = find_native(&ses.plugins.effects, &name) else {
+        let Some(i) = find_native_or_clap(&ses.plugins.effects, &name, native) else {
             if !scanning {
                 ses.plugins.native_failed.push(key);
                 missing.push(name);
@@ -388,10 +469,13 @@ pub fn host_native(ses: &mut crate::session::Session, scanning: bool) {
         if !ses.plugins.effect_ready(i) {
             continue;
         }
-        match ses.plugins.create_effect(t, k, i, (!state.is_empty()).then_some(state.as_slice())) {
-            Ok(_) => {
+        let clap = ses.plugins.effects[i].desc.format == Format::Clap;
+        let start = if clap { None } else { (!state.is_empty()).then_some(state.as_slice()) };
+        let made = ses.plugins.create_effect(t, k, i, start).and_then(|_| if !clap || start_native_clap(ses, key, Some(&state)) { Ok(()) } else { Err("the CLAP plugin did not take the saved state".to_string()) });
+        match made {
+            Ok(()) => {
                 added.1 = true;
-                if !native_round_trips(ses, key, Some(&state)) {
+                if !clap && !native_round_trips(ses, key, Some(&state)) {
                     kept.push(name.clone());
                 }
                 hosted.push(name);
@@ -669,6 +753,27 @@ mod tests {
         assert_eq!(find(&list, &r), Some(0), "same name, moved file");
         r.name = "Something else".into();
         assert_eq!(find(&list, &r), None);
+    }
+
+    /// #402: the native-host flag of a native entry's state is cleared for its CLAP counterpart and set again on the
+    /// way back; any other state passes through unchanged.
+    #[test]
+    fn native_state_flag_round_trips_through_the_clap_build() {
+        let mut native = NATIVE_STATE_SIGNATURE.to_vec();
+        native.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 0x81, 9, 10, 11, 12]);
+        assert!(has_native_flag(&native));
+        let clap = native_clap_state(&native).into_owned();
+        assert_eq!(clap[19], 0x01);
+        assert_eq!((&clap[..19], &clap[20..]), (&native[..19], &native[20..]));
+        assert_eq!(clap_native_state(clap.clone(), true), native);
+        assert_eq!(clap_native_state(clap.clone(), false), clap, "the flag is set again only where the file had it");
+        // Other layouts, and states too short to hold the flag, are left alone.
+        let other = vec![0x81; 30];
+        assert!(matches!(native_clap_state(&other), std::borrow::Cow::Borrowed(_)));
+        assert_eq!(clap_native_state(other.clone(), true), other);
+        let short = native[..20].to_vec();
+        assert_eq!(native_clap_state(&short).as_ref(), &short[..]);
+        assert_eq!(clap_native_state(short.clone(), true), short);
     }
 }
 

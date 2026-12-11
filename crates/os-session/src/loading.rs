@@ -238,9 +238,8 @@ fn host_plugins(ses: &mut crate::session::Session, deadline: std::time::Instant,
     crate::slicer::sync_slicer(ses);
     crate::drums::sync_drums(ses);
     crate::soundfont::sync_soundfont(ses);
-    if crate::native::enabled() {
-        crate::project_plugins::host_native(ses, scanning);
-    }
+    // Also with the native host off: a CLAP plugin of the same name can play a native entry (#402).
+    crate::project_plugins::host_native(ses, scanning, crate::native::enabled());
     ses.plugins.host_deadline = None;
     let samplers = ses.hosted_rows.iter().filter(|&&r| ses.project.channels.get(r).is_some_and(|c| c.kind.is_sampler())).count();
     let done = (ses.plugins.hosted.len() + ses.plugins.wrap_failed.len() + ses.plugins.fx_failed.len() + ses.plugins.native_failed.len()).saturating_sub(samplers);

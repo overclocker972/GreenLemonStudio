@@ -47,6 +47,10 @@ pub struct Hosted {
     /// plugin and its settings stay in the project. Playback and automation moving its parameters are not edits; the
     /// user's own are (`Plugins::mark_edited`). Spec: flp/events/plugins.md §4, "copy in another format".
     pub stand_in: bool,
+    /// A CLAP plugin playing a channel or slot that the file stores as an FL native plugin of the same name (#402,
+    /// after adaster98's fix): a save keeps the native entry (its file id and state stream), never a wrapper. With
+    /// `stand_in` (not edited) or `keep_file_state` the file's bytes stay as they were.
+    pub native_entry: bool,
     /// Its attention count, read without locking it (`os_host::Attention`); `None`: looked at on every tick.
     pub attention: Option<Arc<os_host::Attention>>,
     /// The count and time `idle` last looked at it (`Hosted::due`).
@@ -138,6 +142,7 @@ impl Hosted {
             stop_told: false,
             keep_file_state: false,
             stand_in: false,
+            native_entry: false,
             attention,
             seen: Look::never(),
             spare: None,
