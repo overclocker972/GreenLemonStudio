@@ -139,7 +139,10 @@ pub struct TrackRec {
     /// PAT mode: the clips go to the song position the take started at, not to the pattern's ticks.
     song_pos: Option<u32>,
     ending: bool,
+    // Where the take's files go, kept with the take though nothing reads them back yet.
+    #[allow(dead_code)]
     project: String,
+    #[allow(dead_code)]
     dir: PathBuf,
 }
 

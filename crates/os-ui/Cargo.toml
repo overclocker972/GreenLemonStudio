@@ -22,3 +22,6 @@ swash = "0.2"
 # The outline engine's tests run on Windows too.
 [target.'cfg(windows)'.dev-dependencies]
 swash = "0.2"
+
+[lints]
+workspace = true

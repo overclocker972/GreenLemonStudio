@@ -44,7 +44,7 @@ pub mod system_input;
 pub mod sim;
 
 /// Tests leave the sound server's cards alone, but for the one that checks they are given back.
-#[cfg_attr(not(feature = "device"), allow(dead_code))]
+#[cfg_attr(not(all(feature = "device", target_os = "linux")), allow(dead_code))]
 static HEAL_IN_TESTS: AtomicBool = AtomicBool::new(false);
 
 /// Linux: the sound server opens again the cards it gave up on while Lemon Studio (this run, or one that crashed) had

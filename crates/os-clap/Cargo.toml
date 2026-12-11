@@ -32,3 +32,6 @@ lemon-peak-controller = { path = "../../plugins/lemon-peak-controller", features
 # The built-in Lemon Formula Controller, linked: a controller output worked out from the song position.
 lemon-formula-controller = { path = "../../plugins/lemon-formula-controller", features = ["linked"] }
 lemon-small-fx = { path = "../../plugins/lemon-small-fx" }
+
+[lints]
+workspace = true

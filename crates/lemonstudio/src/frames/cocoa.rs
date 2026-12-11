@@ -978,6 +978,8 @@ impl Frame {
 }
 
 /// The cursor over a frame edge: the system's frame-resize cursors (macOS 15 and later), else the plain ones.
+// The older cursors are the fallback for macOS versions without the frame-resize ones (checked at run time).
+#[allow(deprecated)]
 fn resize_cursor(right: bool, bottom: bool) -> Retained<NSCursor> {
     let position = match (right, bottom) {
         (true, true) => NSCursorFrameResizePosition::BottomRight,

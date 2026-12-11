@@ -257,6 +257,8 @@ pub(crate) enum Role {
     Accent,
     Highlight,
     Text,
+    // Matched by the skins (`design`) though no literal maps to it yet.
+    #[allow(dead_code)]
     Mute,
     StepEven,
     StepOdd,

@@ -218,6 +218,7 @@ pub fn physical(k: w::PhysicalKey) -> KeyCode {
 }
 
 /// Back to winit's code (the X11 frames read the key map by its scancodes).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn to_winit(c: KeyCode) -> Option<w::KeyCode> {
     Some(match c {
         KeyCode::Backquote => w::KeyCode::Backquote,
@@ -425,6 +426,7 @@ pub fn scancode(s: u32) -> KeyCode {
 }
 
 /// The scancode of `c` (the X11 frames read the key map by them).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn to_scancode(c: KeyCode) -> Option<u32> {
     use winit::platform::scancode::PhysicalKeyExtScancode;
     to_winit(c)?.to_scancode()

@@ -22,3 +22,6 @@ nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", default-featur
 os-engine.workspace = true
 lemon-small-fx = { path = "../lemon-small-fx", default-features = false }
 os-plugkit = { path = "../../crates/os-plugkit", default-features = false }
+
+[lints]
+workspace = true

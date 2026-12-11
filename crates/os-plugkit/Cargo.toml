@@ -35,3 +35,6 @@ objc2-app-kit = { optional = true, version = "0.3", default-features = false, fe
 objc2-core-foundation = { optional = true, version = "0.3", default-features = false, features = ["std", "block2", "CFRunLoop", "CFString", "CFCGTypes"] }
 objc2-core-graphics = { optional = true, version = "0.3", default-features = false, features = ["std", "objc2", "CGEvent", "CGEventTypes", "CGImage", "CGDataProvider", "CGColorSpace", "CGRemoteOperation", "CGDirectDisplay", "CGError", "libc"] }
 objc2-quartz-core = { optional = true, version = "0.3", default-features = false, features = ["std", "CALayer", "CATransaction"] }
+
+[lints]
+workspace = true

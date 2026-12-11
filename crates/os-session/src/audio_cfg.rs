@@ -208,6 +208,7 @@ fn save(c: &AudioCfg) {
 /// libjack when it starts), in shared mode the sound server (cpal's PulseAudio host, which PipeWire serves too), else
 /// ALSA (also when no sound server is running); elsewhere the system's own.
 #[cfg(feature = "device")]
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn host(cfg: &AudioCfg) -> cpal::Host {
     #[cfg(target_os = "linux")]
     {

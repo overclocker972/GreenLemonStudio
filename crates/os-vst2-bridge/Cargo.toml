@@ -20,3 +20,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 os-vst2.workspace = true
 os-host.workspace = true
 os-engine.workspace = true
+
+[lints]
+workspace = true

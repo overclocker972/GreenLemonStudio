@@ -13,3 +13,6 @@ test = false
 [dependencies]
 os-flp.workspace = true
 os-model.workspace = true
+
+[lints]
+workspace = true

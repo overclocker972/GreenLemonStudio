@@ -11,3 +11,6 @@ doctest = false
 [dependencies]
 # Time stretching and pitch shifting (MIT).
 signalsmith-stretch = "0.1.3"
+
+[lints]
+workspace = true

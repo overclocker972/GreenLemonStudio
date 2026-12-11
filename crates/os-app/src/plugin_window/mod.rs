@@ -1650,7 +1650,7 @@ mod tests {
             let mut st = state(true, "Bus 1");
             st.editor = editor;
             st.resize_min = Some((200.0, 100.0));
-            let at = |st: &State, i: usize| (tab_rect(i).cx(), tab_rect(i).cy());
+            let at = |_st: &State, i: usize| (tab_rect(i).cx(), tab_rect(i).cy());
             let (x, y) = at(&st, st.pages.len());
             assert_eq!(st.left_down(x, y, false, &screen), Reply::Relayout);
             assert_eq!(st.size(), (PAGE_W + 2.0 * BORDER, st.area_y() + PAGE_H + BORDER));
