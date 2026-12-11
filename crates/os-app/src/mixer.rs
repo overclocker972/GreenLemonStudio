@@ -1212,14 +1212,26 @@ pub fn wheel_move(app: &mut App, n: u16, notches: i32) {
     app.state.mixer.move_grab = Some((app.state.selected_mixer, at));
 }
 
-/// Deletes track `n`: later tracks move one left, a default track is added at the end (§6.1 Delete).
+/// Deletes track `n`: later tracks move one left and the mixer gets one track shorter (§6.1 Delete).
+///
+/// GLStudio (upstream #488): this used to put a default track in at the end, so deleting a track with a default name
+/// changed nothing on screen. The track now goes as with Trim (`RemoveTracks`), in one undo step; the control plane's
+/// `delete_track` keeps its documented behaviour.
 pub fn delete_track(s: &mut State, n: u16) -> Option<String> {
     if n == 0 || n > inserts(&s.session) {
         return Some("The master track can't be deleted".into());
     }
     track_ids(s);
     let label = name(&s.session, n);
-    apply(s, "Delete mixer track", vec![Command::DeleteTrack { track: id_of(s, n)? }]).or_else(|| Some(format!("Deleted {label}")))
+    if let Some(e) = apply(s, "Delete mixer track", vec![Command::RemoveTracks { tracks: vec![id_of(s, n)?] }]) {
+        return Some(e);
+    }
+    // The track now in its place is selected, or the last one when it was the last.
+    let next = n.min(inserts(&s.session));
+    if next > 0 {
+        select(s, next, false);
+    }
+    Some(format!("Deleted {label}"))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -2850,10 +2862,29 @@ mod tests {
         run(&mut a, MCmd::Delete(1));
         assert_eq!(name(&a.state.session, 2), "Two", "later tracks move left");
         assert_eq!(a.state.session.project.channels[0].mixer_track, 2);
-        assert_eq!(a.state.session.project.mixer.len(), len + 1, "a fresh track fills the end");
+        assert_eq!(a.state.session.project.mixer.len(), len, "the mixer gets one track shorter (#488)");
         run(&mut a, MCmd::InsertOne(2));
         assert_eq!(name(&a.state.session, 3), "Two");
         assert!(a.state.session.project.mixer.iter().enumerate().all(|(i, m)| usize::from(m.index) == i), "indices stay in order");
+    }
+
+    /// Upstream #488: deleting a track with a default name must visibly remove it, and Ctrl+Z bring it back.
+    #[test]
+    fn deleting_a_default_track_makes_the_mixer_shorter_and_undo_restores_it() {
+        let mut a = app();
+        let len = a.state.session.project.mixer.len();
+        let last = inserts(&a.state.session);
+        select(&mut a.state, 3, false);
+        run(&mut a, MCmd::Delete(3));
+        assert_eq!(a.state.session.project.mixer.len(), len - 1, "the track goes");
+        assert_eq!(inserts(&a.state.session), last - 1);
+        assert_eq!(a.state.selected_mixer, 3, "the track now in its place is selected");
+        assert!(a.state.session.project.mixer.iter().enumerate().all(|(i, m)| usize::from(m.index) == i), "indices stay in order");
+        crate::history_ui::undo(&mut a.state);
+        assert_eq!(a.state.session.project.mixer.len(), len, "undo puts it back");
+        // Deleting the last insert selects the one before it.
+        run(&mut a, MCmd::Delete(last));
+        assert_eq!(a.state.selected_mixer, last - 1);
     }
 
     #[test]
