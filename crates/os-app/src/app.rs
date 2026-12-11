@@ -1581,6 +1581,8 @@ pub struct App {
     pub playlist_render: Option<crate::playlist::Render>,
     /// `device::opens` when the hosted plugins last followed the output device's rate (`follow_device`).
     device_opens: u64,
+    /// The AI assistant's running generation, if any (GreenLemonStudio; `ai_ui`).
+    pub ai: crate::ai_ui::AiJob,
 }
 
 /// Window-level requests the shell must carry out after an event.
@@ -1816,6 +1818,7 @@ impl App {
             pattern_render: None,
             playlist_render: None,
             device_opens: 0,
+            ai: Default::default(),
         };
         // The snap settings are program settings, kept in the user folder (spec: ui/global-snap.md §6).
         let snap = crate::snap::load();
@@ -4216,6 +4219,7 @@ impl App {
         self.record_tick();
         self.audio_log.tick(&self.state.session.settings);
         self.update_tick();
+        self.ai_tick();
         // CPU panel (spec: ui/main-window.md §13) and the Plugin performance monitor: a reading at the panel's refresh
         // rate.
         let now = crate::anim::now();
@@ -8262,7 +8266,9 @@ impl App {
             Key::Character(c) if ctrl && !alt && self.shift && c.eq_ignore_ascii_case("m") => self.act(Action::MenuItem(0, views::menus::FILE_EXPORT_MIDI)),
             // The record options (spec: ui/recording.md §3); a focused playlist or the piano roll took Ctrl+B / Ctrl+P
             // before this.
-            Key::Character(c) if ctrl && !alt && !self.shift && c.eq_ignore_ascii_case("i") => self.toggle_record_option(crate::record::Opt::Wait),
+            // Cmd+I: the AI assistant (GreenLemonStudio); Wait moved to Cmd+Shift+I.
+            Key::Character(c) if ctrl && !alt && !self.shift && c.eq_ignore_ascii_case("i") => self.open_ai_form(),
+            Key::Character(c) if ctrl && !alt && self.shift && c.eq_ignore_ascii_case("i") => self.toggle_record_option(crate::record::Opt::Wait),
             Key::Character(c) if ctrl && !alt && !self.shift && c.eq_ignore_ascii_case("p") => self.toggle_record_option(crate::record::Opt::Precount),
             Key::Character(c) if ctrl && !alt && !self.shift && c.eq_ignore_ascii_case("b") => self.toggle_record_option(crate::record::Opt::Blend),
             Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("e") => self.toggle_step_edit(),

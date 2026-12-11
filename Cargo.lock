@@ -3073,6 +3073,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "os-ai"
+version = "0.0.1"
+dependencies = [
+ "rustls",
+ "rustls-native-certs",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "os-app"
 version = "0.0.1"
 dependencies = [
@@ -3108,6 +3120,7 @@ dependencies = [
  "midir",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
+ "os-ai",
  "os-clap",
  "os-dsp",
  "os-engine",

@@ -236,7 +236,7 @@ impl App {
         self.state.playlist.popup = Some(Popup { x, y, items, sub: None, scroll: [0; 2] });
     }
 
-    /// An option switch (the buttons, OPTIONS menu, Ctrl+I / Ctrl+P / Ctrl+B); turning Start on input off ends a wait.
+    /// An option switch (the buttons, OPTIONS menu, Ctrl+Shift+I / Ctrl+P / Ctrl+B); turning Start on input off ends a wait.
     pub fn toggle_record_option(&mut self, o: Opt) {
         let on = o.toggle(&self.state.session.settings);
         if o == Opt::Wait && !on {
@@ -732,7 +732,7 @@ mod tests {
     }
 
     /// The option buttons switch their settings and say so in their hints; Start on input and Recording precount have
-    /// right-click menus; Ctrl+I / Ctrl+P / Ctrl+B and the OPTIONS entries switch the same settings (spec §3).
+    /// right-click menus; Ctrl+Shift+I / Ctrl+P / Ctrl+B and the OPTIONS entries switch the same settings (spec §3).
     #[test]
     fn option_buttons_menus_and_keys() {
         use crate::keys::Key;
@@ -767,7 +767,9 @@ mod tests {
         let ctrl = |app: &mut App, ch: &str| app.key(&Key::Character(String::from(ch)), true, false);
         // A focused playlist keeps Ctrl+P (Performance mode) and Ctrl+B (duplicate); elsewhere they switch the options.
         assert!(app.pl_focus());
+        app.shift = true;
         ctrl(&mut app, "i");
+        app.shift = false;
         ctrl(&mut app, "p");
         ctrl(&mut app, "b");
         assert_eq!((Opt::Wait.on(&crate::settings_file::store()), Opt::Precount.on(&crate::settings_file::store()), Opt::Blend.on(&crate::settings_file::store())), (true, false, true));

@@ -5,6 +5,7 @@
 //! Views of the main window, laid out from the measured default layout.
 // spec: ui/main-window.md
 
+pub mod ai_form;
 pub mod browser;
 pub mod cabledebug;
 pub mod channel_win;

@@ -383,7 +383,7 @@ const OPTIONS: &[Item] = &[
     it("Computer MIDI keyboard", "Ctrl+T").on().tick().cmd(MenuCmd::Typing),
     it(METRONOME_LABEL, "Ctrl+M").on().tick().cmd(MenuCmd::Metronome),
     it(PRECOUNT_LABEL, "Ctrl+P").on().tick().cmd(MenuCmd::Record(crate::record::Opt::Precount)),
-    it(WAIT_LABEL, "Ctrl+I").on().tick().cmd(MenuCmd::Record(crate::record::Opt::Wait)),
+    it(WAIT_LABEL, "Ctrl+Shift+I").on().tick().cmd(MenuCmd::Record(crate::record::Opt::Wait)),
     it(BLEND_LABEL, "Ctrl+B").on().tick().cmd(MenuCmd::Record(crate::record::Opt::Blend)),
     it(STEP_EDIT_LABEL, "Ctrl+E").on().tick().cmd(MenuCmd::StepEdit),
     it(LOOP_LABEL, "").on().tick().cmd(MenuCmd::Record(crate::record::Opt::Loop)),

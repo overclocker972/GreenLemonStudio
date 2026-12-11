@@ -63,3 +63,18 @@
   l'étape) ; `cargo clippy --workspace --all-targets` propre.
 - Reporté (fonctionnalités, pas des bugs) : mode compact du mixer (#513), forme d'onde plus précise du sampler
   (#502) et les demandes listées en fin de `BUGS.md`.
+
+## Étape 4 — Assistant IA (11/12/2026)
+- Nouvelle crate `os-ai` : trait `MusicAiProvider`, fournisseur Claude (par défaut, HTTP direct, sortie JSON
+  imposée par schéma) et Ollama (local, optionnel). Clé API dans le trousseau macOS ou `ANTHROPIC_API_KEY`,
+  jamais dans le code.
+- Génère du MIDI symbolique : batterie, mélodie, accords, basse/808, beat complet ; actions Variation, Continuer,
+  Harmoniser, Humaniser sur le pattern courant. Aperçu avant insertion, insertion dans un nouveau pattern en une
+  seule étape d'annulation (Cmd+Z).
+- Raccourci Cmd+I (l'ancien Cmd+I « Attente » passe à Cmd+Shift+I, menus et docs mis à jour).
+- Appels réseau sur un thread à part (`glstudio-ai`), résultat par canal vers l'interface : le thread audio ne
+  bloque jamais.
+- Bug trouvé par le test et corrigé avant le commit : l'insertion visait un pattern vide existant, que
+  `AddPattern` refusait ; elle prend maintenant le plus petit numéro libre.
+- Vérification : `cargo test --workspace` : 2 879 tests OK (2 863 avant), 0 échec, 62 ignorés ;
+  `cargo clippy --workspace --all-targets` propre.

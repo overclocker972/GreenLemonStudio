@@ -680,7 +680,7 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 - Automation recording: moves of a channel's volume and pan, a mixer track's fader, pan, stereo separation, equaliser
   and slot mix knobs, the tempo and any plugin parameter (in its own window) become the current pattern's control
   points while recording, each in its setting's own unit, as in the original
-- Record options (toolbar, OPTIONS, Ctrl+I / Ctrl+P / Ctrl+B): Start on input (Play waits for the first note, which
+- Record options (toolbar, OPTIONS, Ctrl+Shift+I / Ctrl+P / Ctrl+B): Start on input (Play waits for the first note, which
   is recorded at the start), Recording precount (1 or 2 bars of metronome count-in, "REC IN n" on the clock; also
   set from the metronome's right-click menu) and Blend (a take keeps the notes it overlaps)
 - Loop record (toolbar, OPTIONS): off, recording runs on past the pattern's or song's end and the pattern grows;

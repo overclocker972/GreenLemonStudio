@@ -13,6 +13,7 @@
 #![cfg_attr(not(test), deny(deprecated))]
 #![cfg_attr(test, allow(deprecated))]
 
+pub mod ai_ui;
 pub mod anim;
 pub mod app;
 pub mod arrange;

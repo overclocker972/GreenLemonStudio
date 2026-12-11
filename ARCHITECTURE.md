@@ -32,6 +32,7 @@ Document de travail rédigé pendant l'analyse du code (étapes 2 et 3). Il déc
 | `lemonstudio` | Le programme : fenêtres winit, cadres des éditeurs de plugins, fenêtres détachées, splash, barre de menus macOS |
 | `os-host`, `os-clap`, `os-vst3`, `os-vst2`, `os-vst2-bridge` | Hébergement des plugins CLAP, VST3 et VST2 (le VST2 est isolé dans un processus séparé) |
 | `os-hostlink`, `os-plugkit` | Protocole et pièces d'éditeur communs aux plugins maison |
+| `os-ai` | Assistant IA (GreenLemonStudio) : trait `MusicAiProvider`, fournisseurs Claude et Ollama, clé API dans le trousseau macOS |
 | `os-paths` | Dossiers utilisateur (réglages, thèmes, presets) |
 | `os-native` | Accès natifs (macOS : Cocoa) |
 | `plugins/*` | 30 plugins intégrés : Lemon Sampler, Lemon Trio (`lemon-3x-osc`), Citrus, Smith, Drum Sampler, Slicer, SoundFont, effets… Chacun est aussi compilé en VST3/CLAP |
@@ -99,6 +100,24 @@ Une seule liste d'étapes nommées pour tout le projet. Toutes les commandes du 
 - `control_ui::propose(...)` prépare une proposition que l'utilisateur accepte ou rejette.
 - Le même jeu de commandes est exposé en JSON-RPC sur un socket local (`--control`).
 
+## Assistant IA (étape 4)
+
+- `os-ai` (sans dépendance à l'interface) : types `Request`, `Generated` (pistes par rôle, notes symboliques
+  `start`/`length` en temps, `key`, `velocity`), trait `MusicAiProvider`. Le modèle répond en **JSON strict**
+  (schéma JSON imposé), validé avant usage.
+  - `claude.rs` : API Claude en HTTP direct (pas de SDK Rust officiel), `POST /v1/messages`, modèle
+    `claude-opus-5-5`, réflexion adaptative, sortie au format `json_schema`.
+  - `ollama.rs` : `POST {url}/api/chat`, `stream: false`, `format` = le même schéma.
+  - `keychain.rs` : la clé est lue dans le trousseau macOS (service `com.overclocker972.glstudio`, compte
+    `anthropic-api-key`), sinon dans la variable `ANTHROPIC_API_KEY`. **Jamais dans le code ni les réglages.**
+- `os-app/src/ai_ui.rs` et `views/ai_form.rs` : formulaire (Cmd+I ; Attente passe à Cmd+Shift+I), modes
+  (batterie, mélodie, accords, basse/808, beat complet, Variation, Continuer, Harmoniser, Humaniser), aperçu.
+  - L'appel réseau tourne sur un thread `glstudio-ai` ; le résultat revient par un canal `mpsc` et
+    `wake_ui()`, lu par `ai_tick` sur le thread UI. **Le thread audio n'est jamais concerné.**
+  - Insertion : nouveau pattern (plus petit numéro libre), canaux nommés d'après les rôles (Lemon Trio pour les
+    parties tonales, Lemon Sampler vide pour la batterie ; un canal existant du même nom est réutilisé), le tout
+    en **une seule étape d'annulation** (Cmd+Z).
+
 ## Interface et couleurs
 
 - `os-ui` : canevas CPU (`tiny-skia`), coordonnées logiques multipliées par le facteur d'échelle.
@@ -115,7 +134,7 @@ Une seule liste d'étapes nommées pour tout le projet. Toutes les commandes du 
 
 | Fonction | Où |
 |---|---|
-| IA (étape 4) | Nouveau module `os-app/src/ai/` : panneau, fournisseurs (trait `MusicAiProvider`), conversion JSON → commandes du control plane, application via `control_ui::apply` (une seule étape d'annulation). Les appels réseau se font sur un thread à part, avec un canal vers le thread UI, et ne touchent jamais l'audio. |
+| IA (étape 4) | Fait : voir « Assistant IA » ci-dessus (`os-ai`, `os-app/src/ai_ui.rs`). |
 | Thème (étape 5) | `os-theme` (nouveaux thèmes et accent rose), `design.rs` (variantes survol, actif, désactivé), `os-ui` (panneaux translucides et flou), `wallpaper.rs` (vidéo, flou, voile, modes d'affichage) |
 | Sauvegarde auto et récupération (étape 3) | `os-session/backup.rs`, `prefs.rs` (`AUTOSAVE`), démarrage dans `lemonstudio/main.rs` |
 | Renommage (étape 6) | `os-paths` (`APP`, `LEGACY`), `tools/bundle-app`, titres de fenêtres, `splash.rs`, `menu_bar.rs` |
