@@ -6001,7 +6001,17 @@ impl App {
                         }
                     }
                 }
-                Drag::Bar(_) => self.invalidate(),
+                Drag::Bar(d) => {
+                    // A flexible space's edge sizes it as it goes (kept on the release, `bar_drop`), the edge kept
+                    // where it was grabbed.
+                    if let crate::toolbar::Moving::Edge(row, i) = d.moving {
+                        let width = self.state.screen.0 / views::band_k(&self.state);
+                        let x = self.band_mouse().0 - d.grab.0 + crate::toolbar::FLEX_EDGE_W;
+                        let editing = self.state.bar.editing;
+                        crate::toolbar::set_flex_edge(&mut self.state.bar.layout, width, editing, (row, i), x);
+                    }
+                    self.invalidate()
+                }
                 Drag::Window { win, dx, dy } => {
                     let old = self.win_bounds(win);
                     // The window keeps its part in the workspace, whatever "Don't limit windows to screen" says.
@@ -6321,6 +6331,8 @@ impl App {
                 None => self.invalidate(),
             }
         }
+        // A flexible space's edge in the toolbar editor sizes it.
+        resize |= matches!(hover, Some(Action::Bar(crate::toolbar::BarHit::Edge(..))));
         let changed = hover != self.hover || hint != self.hint || resize != self.resize_cursor;
         self.resize_cursor = resize;
         if changed {
@@ -6939,7 +6951,7 @@ impl App {
                 return self.invalidate();
             }
             // The Toolbars menu: on the hint panel and on bare toolbar background (spec: ui/toolbar-menu.md §1).
-            Some(Action::DragWindow | Action::Bar(crate::toolbar::BarHit::Item(..) | crate::toolbar::BarHit::Grip(_))) => {
+            Some(Action::DragWindow | Action::Bar(crate::toolbar::BarHit::Item(..) | crate::toolbar::BarHit::Edge(..) | crate::toolbar::BarHit::Grip(_))) => {
                 self.state.bar.user = crate::toolbar::user_presets();
                 self.state.playlist.popup = Some(views::menus::hint_popup(&self.state, x, y));
                 return self.invalidate();
@@ -9998,6 +10010,7 @@ impl App {
             BarHit::Tile(t) => Moving::Tile(t),
             BarHit::Logo => Moving::Logo,
             BarHit::Grip(row) => Moving::Row(row),
+            BarHit::Edge(row, i) => Moving::Edge(row, i),
             BarHit::Presets => {
                 self.state.bar.user = crate::toolbar::user_presets();
                 self.state.playlist.popup = Some(views::menus::editor_presets_popup(&self.state, r.x, r.bottom()));
@@ -10018,6 +10031,11 @@ impl App {
     /// An editor drag let go: the panel moves, comes off onto the palette or goes onto the toolbar; a row swaps places
     /// with the other (spec: ui/toolbar-menu.md §8).
     fn bar_drop(&mut self, d: crate::toolbar::BarDrag) {
+        // A flexible space sized by its edge: the layout it has now is kept.
+        if let crate::toolbar::Moving::Edge(..) = d.moving {
+            let l = self.state.bar.layout.clone();
+            return self.set_toolbar_layout(l);
+        }
         let width = self.state.screen.0 / views::band_k(&self.state);
         let p = views::toolbar::palette(&self.state, width).rect;
         let to = crate::toolbar::drop_at(&self.state.bar, width, &d, self.band_mouse(), (p.y, p.bottom()));
@@ -23707,6 +23725,45 @@ mod tests {
         click(&mut app, &mut c, r);
         assert!(!app.state.bar.editing && views::palette_rect(&app.state).is_none());
         assert!(app.hits.iter().any(|h| h.action == Action::Play));
+        assert_eq!(Layout::load(), app.state.bar.layout);
+    }
+
+    /// A flexible space in the toolbar editor is sized by dragging its right edge, not moved (upstream #489): the
+    /// edge is its own hit, with the resize cursor; dragged 100 px right, the space is 100 px wider, the panels stay
+    /// in their order, and settings.txt keeps the width.
+    #[test]
+    fn toolbar_flex_space_resizes_by_its_edge() {
+        use crate::toolbar::{BarHit, Layout, Panel, PRESETS};
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        frame(&mut app, &mut c, None);
+        app.set_toolbar_layout(Layout { rows: vec![vec![Panel::Hint, Panel::Flex(0), Panel::Caption], PRESETS[0].rows[1].to_vec()], logo: false });
+        toolbars_pick(&mut app, &mut c, "Edit");
+        assert!(app.state.bar.editing);
+        let order = app.state.bar.layout.rows.clone();
+        let i = order[0].iter().position(|p| matches!(p, Panel::Flex(_))).expect("a flexible space");
+        let item = hit_rect(&app, &Action::Bar(BarHit::Item(0, i)));
+        let edge = hit_rect(&app, &Action::Bar(BarHit::Edge(0, i)));
+        assert!(edge.right() <= item.right() && edge.x > item.cx(), "{edge:?} in {item:?}");
+        // Over the edge: its own hit, and the resize cursor; the space's middle still moves it.
+        app.mouse_move(edge.cx(), edge.cy());
+        assert_eq!(app.top_hit(edge.cx(), edge.cy()).map(|h| h.action.clone()), Some(Action::Bar(BarHit::Edge(0, i))));
+        assert!(app.resize_cursor);
+        assert_eq!(app.top_hit(item.cx(), item.cy()).map(|h| h.action.clone()), Some(Action::Bar(BarHit::Item(0, i))));
+        let caption = hit_rect(&app, &Action::Bar(BarHit::Item(0, i + 1)));
+        drag_to(&mut app, &mut c, (edge.cx(), edge.cy()), (edge.cx() - 300.0, edge.cy()));
+        let sized = hit_rect(&app, &Action::Bar(BarHit::Item(0, i)));
+        assert_eq!((sized.x, sized.w), (item.x, item.w - 300.0));
+        assert_eq!(hit_rect(&app, &Action::Bar(BarHit::Item(0, i + 1))).x, caption.x - 300.0);
+        // And wider again, back the way it came.
+        let edge = hit_rect(&app, &Action::Bar(BarHit::Edge(0, i)));
+        drag_to(&mut app, &mut c, (edge.cx(), edge.cy()), (edge.cx() + 120.0, edge.cy()));
+        assert_eq!(hit_rect(&app, &Action::Bar(BarHit::Item(0, i))).w, item.w - 180.0);
+        let rows: Vec<Vec<Panel>> = app.state.bar.layout.rows.iter().map(|r| r.iter().map(|p| if matches!(p, Panel::Flex(_)) { Panel::Flex(0) } else { *p }).collect()).collect();
+        assert_eq!(rows, order, "nothing moved");
+        assert!(matches!(app.state.bar.layout.rows[0][i], Panel::Flex(w) if w > 0));
+        assert!(crate::settings_file::get("toolbar_layout").expect("kept").contains("flex:"));
         assert_eq!(Layout::load(), app.state.bar.layout);
     }
 

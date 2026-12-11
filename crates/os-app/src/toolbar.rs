@@ -26,6 +26,10 @@ pub const LOGO_ROOM: f32 = 92.0;
 pub const GRIP_W: f32 = 10.0;
 /// While editing, a flexible space is at least this wide, to be taken hold of.
 pub const FLEX_EDIT_W: f32 = 16.0;
+/// The widest a sized flexible space gets (band px).
+pub const MAX_FLEX: u16 = 8192;
+/// The grab zone at a flexible space's right edge while editing (band px): it sizes the space instead of moving it.
+pub const FLEX_EDGE_W: f32 = 6.0;
 /// The preset file's extension.
 pub const EXT: &str = "lstoolbar";
 /// The settings key of the layout.
@@ -53,8 +57,9 @@ pub enum Panel {
     Tools,
     /// A fixed space (`SPACE_W`).
     Space,
-    /// A space that grows: the flexible spaces of a row share what the window leaves over.
-    Flex,
+    /// A space that grows: the flexible spaces of a row share what the window leaves over. Its right edge dragged in
+    /// the editor sizes it (upstream #489): it carries that width (band px) and keeps it, 0 for none, flexible.
+    Flex(u16),
 }
 
 /// Every panel, in the palette's order.
@@ -77,7 +82,7 @@ pub const PANELS: [Panel; 19] = [
     Panel::Windows,
     Panel::Tools,
     Panel::Space,
-    Panel::Flex,
+    Panel::Flex(0),
 ];
 
 impl Panel {
@@ -102,12 +107,23 @@ impl Panel {
             Panel::Windows => "windows",
             Panel::Tools => "tools",
             Panel::Space => "space",
-            Panel::Flex => "flex",
+            Panel::Flex(_) => "flex",
         }
     }
 
     pub fn from_key(k: &str) -> Option<Panel> {
+        if let Some(w) = k.strip_prefix("flex:") {
+            return w.parse::<u32>().ok().map(|w| Panel::Flex(w.min(u32::from(MAX_FLEX)) as u16));
+        }
         PANELS.into_iter().find(|p| p.key() == k)
+    }
+
+    /// Its word in files: its key, a sized flexible space's with its width (`flex:120`).
+    pub fn token(self) -> String {
+        match self {
+            Panel::Flex(w) if w > 0 => format!("flex:{w}"),
+            p => p.key().to_string(),
+        }
     }
 
     /// Its name in the editor.
@@ -131,13 +147,13 @@ impl Panel {
             Panel::Windows => "Window buttons",
             Panel::Tools => "Pickers and tools",
             Panel::Space => "Space",
-            Panel::Flex => "Flexible space",
+            Panel::Flex(_) => "Flexible space",
         }
     }
 
     /// The spaces can be on the toolbar any number of times, the rest once.
     pub fn repeats(self) -> bool {
-        matches!(self, Panel::Space | Panel::Flex)
+        matches!(self, Panel::Space | Panel::Flex(_))
     }
 
     /// Where the classic layout has it: its row and its left and right edges (band px). Each separator line sits at the
@@ -162,7 +178,7 @@ impl Panel {
             Panel::Windows => (1, 967.0, 1136.0),
             Panel::Tools => (1, 1136.0, 1270.0),
             Panel::Space => (0, 0.0, SPACE_W),
-            Panel::Flex => (0, 0.0, 0.0),
+            Panel::Flex(_) => (0, 0.0, 0.0),
         }
     }
 
@@ -192,7 +208,7 @@ impl Panel {
             Panel::Pattern => 962.0,
             Panel::Windows => 1003.0,
             Panel::Tools => 1168.0,
-            Panel::Space | Panel::Flex => 0.0,
+            Panel::Space | Panel::Flex(_) => 0.0,
         }
     }
 
@@ -280,7 +296,7 @@ impl Layout {
     pub fn text(&self) -> String {
         let mut s = String::new();
         for row in &self.rows {
-            let keys: Vec<&str> = row.iter().map(|p| p.key()).collect();
+            let keys: Vec<String> = row.iter().map(|p| p.token()).collect();
             s.push_str(&format!("row={}\n", keys.join(" ")));
         }
         s.push_str(if self.logo { "logo=1\n" } else { "logo=0\n" });
@@ -373,10 +389,20 @@ fn edit_sizes(editing: bool) -> (f32, f32) {
     if editing { (GRIP_W, FLEX_EDIT_W) } else { (0.0, 0.0) }
 }
 
+/// A panel's width before the flexible spaces share the band: a flexible space as narrow as it gets (`min_flex`), a
+/// sized one its width.
+fn base_width(p: Panel, min_flex: f32) -> f32 {
+    match p {
+        Panel::Flex(0) => min_flex,
+        Panel::Flex(w) => f32::from(w),
+        p => p.width(),
+    }
+}
+
 /// Row `row`'s width with its flexible spaces as narrow as they get.
 fn row_width(row: &[Panel], editing: bool) -> f32 {
     let (lead, flex) = edit_sizes(editing);
-    lead + row.iter().map(|&p| if p == Panel::Flex { flex } else { p.width() }).sum::<f32>()
+    lead + row.iter().map(|&p| base_width(p, flex)).sum::<f32>()
 }
 
 /// The panels of `l` laid out in a band `width` px wide, each row after its grip while editing. The flexible spaces of
@@ -386,11 +412,11 @@ pub fn place(l: &Layout, width: f32, editing: bool) -> Vec<Placed> {
     let avail = width - if l.logo { LOGO_ROOM } else { 0.0 };
     let mut out = Vec::new();
     for (r, row) in l.rows.iter().enumerate() {
-        let flexes = row.iter().filter(|&&p| p == Panel::Flex).count();
+        let flexes = row.iter().filter(|&&p| p == Panel::Flex(0)).count();
         let share = if flexes == 0 { 0.0 } else { ((avail - row_width(row, editing)).max(0.0) / flexes as f32).floor() };
         let mut x = lead;
         for (idx, &panel) in row.iter().enumerate() {
-            let w = if panel == Panel::Flex { min_flex + share } else { panel.width() };
+            let w = base_width(panel, min_flex) + if panel == Panel::Flex(0) { share } else { 0.0 };
             out.push(Placed { panel, row: r, idx, x, w });
             x += w;
         }
@@ -427,12 +453,12 @@ pub const PRESETS: [Preset; 8] = [
     },
     Preset {
         name: "Hint first",
-        rows: &[&[Hint, Volume, Transport, Recording, Time, Monitor, Cpu, Utilities, Flex, Caption], &[Menu, Pitch, SongPos, Modes, Snap, Pattern, Windows, Tools]],
+        rows: &[&[Hint, Volume, Transport, Recording, Time, Monitor, Cpu, Utilities, Flex(0), Caption], &[Menu, Pitch, SongPos, Modes, Snap, Pattern, Windows, Tools]],
         logo: false,
     },
     Preset {
         name: "Menu first",
-        rows: &[&[Menu, Volume, Transport, Recording, Time, Monitor, Cpu, Utilities, Flex, Caption], &[Hint, Pitch, SongPos, Modes, Snap, Pattern, Windows, Tools]],
+        rows: &[&[Menu, Volume, Transport, Recording, Time, Monitor, Cpu, Utilities, Flex(0), Caption], &[Hint, Pitch, SongPos, Modes, Snap, Pattern, Windows, Tools]],
         logo: false,
     },
     Preset {
@@ -442,12 +468,12 @@ pub const PRESETS: [Preset; 8] = [
     },
     Preset {
         name: "Streamlined",
-        rows: &[&[Menu, Transport, Time, Recording, Monitor, Cpu, Flex, Caption], &[Hint, Windows, Tools, Snap, Pattern]],
+        rows: &[&[Menu, Transport, Time, Recording, Monitor, Cpu, Flex(0), Caption], &[Hint, Windows, Tools, Snap, Pattern]],
         logo: false,
     },
-    Preset { name: "Compact", rows: &[&[Menu, Transport, Time, Pattern, Flex, Caption], &[Hint, SongPos, Windows, Snap]], logo: false },
-    Preset { name: "One row", rows: &[&[Menu, Hint, Transport, Time, Monitor, Pattern, Snap, Windows, Cpu, Flex, Caption]], logo: false },
-    Preset { name: "One row, centered", rows: &[&[Menu, Flex, Transport, Time, Monitor, Pattern, Windows, Flex, Hint, Caption]], logo: false },
+    Preset { name: "Compact", rows: &[&[Menu, Transport, Time, Pattern, Flex(0), Caption], &[Hint, SongPos, Windows, Snap]], logo: false },
+    Preset { name: "One row", rows: &[&[Menu, Hint, Transport, Time, Monitor, Pattern, Snap, Windows, Cpu, Flex(0), Caption]], logo: false },
+    Preset { name: "One row, centered", rows: &[&[Menu, Flex(0), Transport, Time, Monitor, Pattern, Windows, Flex(0), Hint, Caption]], logo: false },
 ];
 
 /// Where the user's presets are: the user folder's `Toolbar presets` (in tests the thread's folder, `app::theme_dir`).
@@ -537,6 +563,8 @@ pub enum BarHit {
     Item(usize, usize),
     /// A row's grip.
     Grip(usize),
+    /// A flexible space's right edge: row, index. It sizes the space (`set_flex_edge`) instead of moving it.
+    Edge(usize, usize),
     /// The logo on the toolbar.
     Logo,
     /// A palette tile.
@@ -569,6 +597,8 @@ pub enum Moving {
     Logo,
     /// A whole row, by its grip: it swaps places with the row it is dropped on.
     Row(usize),
+    /// A flexible space's right edge (row, index): the space's least width follows the mouse.
+    Edge(usize, usize),
 }
 
 /// An editor drag: what it carries and where the mouse holds it (band px from its top-left).
@@ -594,8 +624,10 @@ pub fn drop_at(b: &Bar, width: f32, d: &BarDrag, (x, y): (f32, f32), palette: (f
     let l = &b.layout;
     if (0.0..l.band_h()).contains(&y) {
         let row = ((y / ROW_H) as usize).min(l.rows.len().saturating_sub(1));
-        if let Moving::Row(_) = d.moving {
-            return Target::Insert { row, idx: 0 };
+        match d.moving {
+            Moving::Row(_) => return Target::Insert { row, idx: 0 },
+            Moving::Edge(..) => return Target::Nothing,
+            _ => {}
         }
         let skip = match d.moving {
             Moving::Item(r, i) => Some((r, i)),
@@ -608,6 +640,18 @@ pub fn drop_at(b: &Bar, width: f32, d: &BarDrag, (x, y): (f32, f32), palette: (f
         return Target::Remove;
     }
     Target::Nothing
+}
+
+/// The flexible space at `at` (row, index) of `l`, laid out `width` px wide, its right edge dragged to band x `x`: it
+/// is sized to reach there, flexible again when that is no more than the editor's narrowest (`FLEX_EDIT_W`). Whether
+/// the layout changed.
+pub fn set_flex_edge(l: &mut Layout, width: f32, editing: bool, (row, idx): (usize, usize), x: f32) -> bool {
+    let Some(p) = place(l, width, editing).into_iter().find(|p| p.row == row && p.idx == idx) else { return false };
+    let Panel::Flex(old) = p.panel else { return false };
+    let w = (x - p.x).round().clamp(0.0, f32::from(MAX_FLEX));
+    let w = if w <= FLEX_EDIT_W { 0 } else { w as u16 };
+    l.rows[row][idx] = Panel::Flex(w);
+    w != old
 }
 
 /// Applies drag `d` dropped at `to`; whether the layout changed.
@@ -685,7 +729,7 @@ mod tests {
     fn flexible_spaces_share_the_rest() {
         let l = PRESETS[7].layout();
         let p = place(&l, 1920.0, false);
-        let flex: Vec<&Placed> = p.iter().filter(|p| p.panel == Panel::Flex).collect();
+        let flex: Vec<&Placed> = p.iter().filter(|p| matches!(p.panel, Panel::Flex(_))).collect();
         let natural = natural_width(&l, false);
         assert_eq!(flex.len(), 2);
         assert_eq!(flex[0].w, ((1920.0 - natural) / 2.0).floor());
@@ -693,7 +737,52 @@ mod tests {
         let last = p.last().expect("caption");
         assert!(last.x + last.w <= 1920.0 && last.x + last.w > 1918.0, "{last:?}");
         // Too narrow: nothing to share.
-        assert!(place(&l, 900.0, false).iter().filter(|p| p.panel == Panel::Flex).all(|p| p.w == 0.0));
+        assert!(place(&l, 900.0, false).iter().filter(|p| matches!(p.panel, Panel::Flex(_))).all(|p| p.w == 0.0));
+    }
+
+    /// A sized flexible space keeps its width in files (`flex:120`); a plain `flex` is a flexible one, as files had it
+    /// before; a bad width is skipped like an unknown panel, a too-wide one held to `MAX_FLEX` (upstream #489).
+    #[test]
+    fn flex_least_width_round_trips() {
+        let l = Layout::parse("row=menu flex:120 flex\nlogo=0").expect("a layout");
+        assert_eq!(l.rows, vec![vec![Panel::Menu, Panel::Flex(120), Panel::Flex(0)]]);
+        assert!(l.text().contains("row=menu flex:120 flex\n"), "{}", l.text());
+        assert_eq!(Layout::parse(&l.text()), Some(l));
+        let l = Layout::parse("row=menu flex:wide flex:-3 flex:99999").expect("a layout");
+        assert_eq!(l.rows, vec![vec![Panel::Menu, Panel::Flex(MAX_FLEX)]]);
+    }
+
+    /// A sized flexible space keeps its width however wide the band; the flexible ones left share the rest.
+    #[test]
+    fn sized_flex_keeps_its_width() {
+        let l = Layout { rows: vec![vec![Panel::Menu, Panel::Flex(200), Panel::Caption, Panel::Flex(0)]], logo: false };
+        let natural = natural_width(&l, false);
+        for width in [natural, natural + 400.0] {
+            let p = place(&l, width, false);
+            assert_eq!(p[1].w, 200.0);
+            assert_eq!(p[2].x, p[1].x + 200.0);
+            assert_eq!(p[3].x + p[3].w, width, "the flexible one fills the row");
+        }
+    }
+
+    /// Its right edge dragged sets a flexible space's least width to what reaches the mouse; back to the editor's
+    /// narrowest, none; another panel is not sized.
+    #[test]
+    fn flex_edge_sets_least_width() {
+        let mut l = Layout { rows: vec![vec![Panel::Menu, Panel::Flex(0), Panel::Caption]], logo: false };
+        let width = natural_width(&l, true);
+        let x = place(&l, width, true)[1].x;
+        assert!(set_flex_edge(&mut l, width + 300.0, true, (0, 1), x + 150.4));
+        assert_eq!(l.rows[0][1], Panel::Flex(150));
+        assert_eq!(place(&l, width + 300.0, true)[1].w, 150.0, "the edge where the mouse is");
+        assert!(!set_flex_edge(&mut l, width, true, (0, 1), x + 150.0), "no change");
+        assert!(set_flex_edge(&mut l, width, true, (0, 1), x + FLEX_EDIT_W));
+        assert_eq!(l.rows[0][1], Panel::Flex(0));
+        assert!(!set_flex_edge(&mut l, width, true, (0, 0), x + 300.0));
+        assert_eq!(l.rows[0][0], Panel::Menu);
+        let b = Bar { layout: l, editing: true, user: Vec::new() };
+        let d = BarDrag { moving: Moving::Edge(0, 1), grab: (0.0, 0.0) };
+        assert_eq!(drop_at(&b, width, &d, (10.0, 10.0), (b.layout.band_h(), 400.0)), Target::Nothing);
     }
 
     /// Dragging moves a panel within and between rows, takes it off onto the palette and puts a tile back.

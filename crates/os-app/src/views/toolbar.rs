@@ -288,7 +288,7 @@ fn panel(ui: &mut Ui, c: &Ctx, p: Panel) -> bool {
         Panel::Pattern => pattern(ui, c),
         Panel::Windows => return window_buttons(ui, c, 0..5),
         Panel::Tools => return window_buttons(ui, c, 5..9),
-        Panel::Space | Panel::Flex => {}
+        Panel::Space | Panel::Flex(_) => {}
     }
     true
 }
@@ -972,6 +972,14 @@ fn item_frame(ui: &mut Ui, l: &crate::toolbar::Layout, p: &Placed) {
         space_picture(ui, r.inset(3.0), p.panel);
     }
     frame(ui, r.inset(1.0));
+    // A flexible space's right edge sizes it (upstream #489): a handle over the frame, on top of the panel's own hit.
+    if matches!(p.panel, Panel::Flex(_)) {
+        let w = crate::toolbar::FLEX_EDGE_W;
+        let edge = Rect::new(r.right() - w, r.y, w, r.h);
+        let hov = ui.hit(edge, Action::Bar(BarHit::Edge(p.row, p.idx)), "Flexible space - drag its right edge to size it");
+        let c = if hov { ui.t.pill } else { ui.t.glyph_dim };
+        ui.c.fill_rect(Rect::new(r.right() - 3.0, r.cy() - 7.0, 2.0, 14.0), c);
+    }
 }
 
 /// A space: a hatched box, a flexible one with arrows to both sides.
@@ -984,7 +992,7 @@ fn space_picture(ui: &mut Ui, r: Rect, p: Panel) {
         x += 6.0;
     }
     ui.c.pop_clip();
-    if p == Panel::Flex && r.w >= 24.0 {
+    if matches!(p, Panel::Flex(_)) && r.w >= 24.0 {
         use os_ui::kit::{triangle, Dir};
         triangle(ui.c, r.x + 6.0, r.cy(), 3.5, Dir::Left, t.glyph_dim);
         triangle(ui.c, r.right() - 6.0, r.cy(), 3.5, Dir::Right, t.glyph_dim);
@@ -1133,6 +1141,8 @@ fn ghost(ui: &mut Ui, s: &State, d: &crate::toolbar::BarDrag, p: &PaletteLayout,
     let t = ui.t;
     let l = &s.bar.layout;
     let (name, w, h) = match d.moving {
+        // An edge drags no ghost: the space itself follows the mouse.
+        Moving::Edge(..) => return,
         Moving::Item(r, i) => match l.rows.get(r).and_then(|row| row.get(i)) {
             Some(&pn) => (pn.name(), pn.width().max(40.0), ROW_H),
             None => return,
