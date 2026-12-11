@@ -531,6 +531,11 @@ fn note_start(v: &mut Voices, r: &Rules, e: &Event, out: &mut Vec<(usize, u32, N
     }
     if v.pool.len() >= POOL_CAP {
         let gone = v.pool.remove(0);
+        // A held note the rules forget is ended first, or the plugin would hold it with nothing left to end it
+        // (ported from Lemon Studio 7008c2e3).
+        if r.plugin && gone.state == State::Held && gone.voice.is_none() {
+            out.push((e.ch, e.off, Note::Off(gone.sent)));
+        }
         v.voice_gone(gone);
     }
     // A voice belongs to "cut by"; on a channel whose voices are not one-shot, "cut itself" leaves a note with a
@@ -591,6 +596,21 @@ mod tests {
         assert_eq!(ticks(700.0 / 1024.0, 192), 16);
         assert_eq!(closing_frames(0, 48000), 480);
         assert_eq!(closing_frames(5, 44100), 8820);
+    }
+
+    /// A held plugin note the full pool forgets gets its note off first, else nothing could end it (Lemon Studio
+    /// 7008c2e3).
+    #[test]
+    fn a_plugin_note_the_full_pool_drops_is_ended() {
+        let r = [Rules::default()];
+        let mut v = vec![Voices::default()];
+        let step = |key| Event { long: false, ..Event::on(0, 0, key, 0.8) };
+        for k in 0..POOL_CAP {
+            let out = tick(&r, &mut v, &[step((k % 100) as u8)], 100);
+            assert!(!out.iter().any(|e| matches!(e.2, Note::Off(_))));
+        }
+        let out = tick(&r, &mut v, &[Event::on(0, 0, 120, 0.8)], 100);
+        assert_eq!(out.iter().filter(|e| e.2 == Note::Off(0)).count(), 1, "{out:?}");
     }
 
     #[test]
