@@ -3,6 +3,11 @@
 All notable changes to GreenLemonStudio. Versions follow [Semantic Versioning](https://semver.org/).
 Toutes les modifications notables de GreenLemonStudio (le français suit l'anglais).
 
+## [1.0.1] - 2026-12-11
+
+### Added
+- **TOOLS ▸ AI assistant...** (Ctrl/Cmd+I): the AI assistant now has a menu entry, not only a shortcut.
+
 ## [1.0.0] - 2026-12-11
 
 First release of GreenLemonStudio, a fork of [Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio) by
@@ -49,6 +54,11 @@ ItsAlphaNeon and contributors (GPL-3.0-or-later). Built for macOS on Apple silic
 - Zero compiler and clippy warnings.
 
 ---
+
+## [1.0.1] - 11/12/2026 (français)
+
+### Ajouté
+- **TOOLS ▸ AI assistant...** (Ctrl/Cmd+I) : l'assistant IA a désormais une entrée de menu, en plus du raccourci.
 
 ## [1.0.0] - 11/12/2026 (français)
 

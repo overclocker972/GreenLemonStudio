@@ -9859,6 +9859,7 @@ impl App {
                     self.state.message = Some(m);
                 }
             }
+            MenuCmd::Ai => self.open_ai_form(),
             // spec: ui/piano-tools.md §4 "Lemon Studio"
             MenuCmd::Chords => {
                 let at = self.mouse;

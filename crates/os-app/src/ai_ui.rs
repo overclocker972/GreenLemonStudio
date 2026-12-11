@@ -456,6 +456,17 @@ mod tests {
         app
     }
 
+    /// TOOLS ▸ AI assistant... opens the same form as Cmd+I.
+    #[test]
+    fn the_tools_menu_opens_the_form() {
+        use crate::views::menus::{AI_LABEL, TOOLS_MENU, item_at, works};
+        let mut app = app();
+        let at = (0..80).find(|&i| item_at(TOOLS_MENU, i).is_some_and(|it| it.label == AI_LABEL)).expect("TOOLS ▸ AI assistant");
+        assert!(works(TOOLS_MENU, item_at(TOOLS_MENU, at).unwrap()));
+        app.menu_item(TOOLS_MENU, at);
+        assert!(top(&mut app).is_some());
+    }
+
     /// Cmd+I opens the form; Insérer puts a beat into a new pattern on channels named after its roles, one undo step.
     #[test]
     fn cmd_i_opens_the_form_and_an_insert_is_one_undo_step() {

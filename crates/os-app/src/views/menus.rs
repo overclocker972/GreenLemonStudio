@@ -1,5 +1,6 @@
 // Copyright (C) 2026 ItsAlphaNeon
 // Copyright (C) 2026 thacer13
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -108,6 +109,8 @@ pub enum MenuCmd {
     PrepMidiExport,
     /// TOOLS ▸ Chord progression tool...: the progression box (`crate::chord_tool`).
     Chords,
+    /// TOOLS ▸ AI assistant... (GreenLemonStudio, `crate::ai_ui`), also Ctrl/Cmd+I.
+    Ai,
     /// TOOLS ▸ Lock all tracks to their clips / Unlock all tracks from their clips (`crate::playlist::Cmd::LockClips`).
     LockClips(bool),
     RemoveTeslas,
@@ -392,10 +395,14 @@ const OPTIONS: &[Item] = &[
     it(MULTILINK_LABEL, "Ctrl+J").on().tick().cmd(MenuCmd::Multilink),
 ];
 
+/// TOOLS ▸ the AI assistant's entry (GreenLemonStudio).
+pub const AI_LABEL: &str = "AI assistant...";
+
 const TOOLS_A: &[Item] = &[
     it("Browser find...", "Ctrl+F").cmd(MenuCmd::Jump(crate::browser::Jump::Find)),
     it(ONE_CLICK_LABEL, "").sub().cmd(MenuCmd::Sub(Sub::OneClick)),
     it("Chord progression tool...", "").on().cmd(MenuCmd::Chords),
+    it(AI_LABEL, "Ctrl+I").on().cmd(MenuCmd::Ai),
     it("Control builder", ""),
     head("Clipboard"),
     it(SAVE_AUDIO_CLIP_LABEL, "").on().cmd(MenuCmd::SaveAudioClip),
