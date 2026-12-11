@@ -21,3 +21,37 @@ d'interface, 5 = mineur. Les numéros `#…` renvoient aux issues du dépôt d'o
 | B14 | **Note de plug-in tenue sans fin quand le pool de notes est plein (#507, partie de l'upstream 7008c2e3)** : au-delà de 256 notes suivies, le moteur oubliait la plus ancienne sans lui envoyer de note-off. Le plug-in la gardait alors tenue pour toujours. | Plug-in hébergé, plus de 256 notes tenues à la fois | 3 | `crates/os-engine/src/engine/notes.rs` (`note_start`) | **Corrigé** (porté depuis Lemon Studio) : une note tenue que le pool oublie reçoit d'abord son note-off. Test `a_plugin_note_the_full_pool_drops_is_ended` (il échoue sans le correctif). Le reste de 7008c2e3 (relâcher les pas à chaque tour de boucle) n'est pas porté : B1 relâche déjà chaque pas après un pas, et l'ajouter risquerait des note-off en double. |
 | B15 | **Sample inversé dessiné à l'endroit dans la playlist (#502)** : quand les réglages du sample d'un canal l'inversent (« Reverse » du Lemon Sampler), le son joué est bien inversé, mais le clip de la playlist dessinait toujours la forme d'onde du fichier à l'endroit. | Canal sampler, cocher Reverse, regarder ses clips dans la playlist | 4 | `crates/os-session/src/edit/playlist.rs` (`file_ms`), `crates/os-app/src/views/playlist.rs` (`waveform`) | **Corrigé** : le clip dessine le fichier à l'envers, comme il est joué. Test `a_reversed_channel_sample_draws_backwards` (il échoue sans le correctif). La vue du Lemon Sampler affichait déjà le sample traité (donc inversé) : rien à y changer. La demande de forme d'onde plus précise dans le sampler est une fonctionnalité : reportée. |
 | — | Autres correctifs du fork de #305 : automation Mod X/Y de Citrus, Ctrl+H « Stop sound », Rename des clips audio et d'automation, Ctrl/Alt + clic droit qui effaçait des notes dans le piano roll, aperçu de clip muet avec instruments hébergés, Shift+4/5 sur clavier non US | — | — | — | **Déjà corrigés dans le dépôt d'origine** (vérifié dans le code et les tests existants) ; rien à porter. |
+
+## Issues ouvertes du dépôt d'origine non traitées (tri du 11/12/2026)
+
+Toutes les issues ouvertes du dépôt d'origine ont été lues. Les bugs reproductibles sur macOS sont corrigés plus haut
+(B1, B4 à B15). Les autres sont rangées ici.
+
+**Non retenues**
+- #508 « Plugins and instruments not working » : Windows, signalement sans étapes ni journal, non reproduit sur macOS.
+- #478 DelayLama fige l'application : plug-in VST2 Windows seulement, non testable ici.
+- #505 « Citrus Presets » : pas un bug. Citrus lit les presets Sytrus de l'installation de FL Studio quand elle
+  existe ; sans FL Studio (cas de l'auteur, sous Linux), il n'y a pas de presets. Ces fichiers appartiennent à
+  Image-Line et ne peuvent pas être livrés avec l'application.
+
+**Propres à une autre plateforme** (GLStudio vise macOS)
+- #174 Linux : latence de pipewire-pulse en mode partagé.
+- #496 Linux : pause de 4 ms entre les images qui limite le défilement sous 120 i/s.
+- #254 Linux : Serum 2 bêta (VST3) ne se charge pas.
+- #233 Windows 11 : pas de son alors que les vu-mètres bougent.
+- #491 Windows : Smart App Control bloque la version non signée.
+
+**Fonctionnalités demandées, reportées** (hors correction de bugs)
+- Mixer : #506 (effets du mixer), #497 (Alt + clic droit sur mute = solo avec les pistes routées), #490 (couleur
+  du canal pour les pistes liées), mode compact demandé dans #513.
+- Couleurs : #482 (couleur du canal et de la piste depuis le menu contextuel).
+- Playlist et arrangement : #501 (aimantation des fenêtres), #498 (verrouiller des pistes), #268 (playlist par
+  blocs de patterns façon FL 11).
+- Samples : #503 (préécoute), #504 (remplacer un sample), #509 (longueur du spectre), forme d'onde plus précise
+  dans le Lemon Sampler (#502).
+- Séquenceur : #492 (nombre de pas et résolution par ligne).
+- Effets : #485 (équivalent de Gross Beat).
+- Import FLP : #400 (état VST2 chargé dans la version VST3).
+- Tactile : #453, #452, #448.
+- Langue : #420 (interface en espagnol).
+- Distribution : #512 (paquet .deb), #500 (version portable Windows).

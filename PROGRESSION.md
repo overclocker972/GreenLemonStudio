@@ -38,5 +38,28 @@
   acceptée (mise à jour d'Xcode), ce qui bloque l'édition de liens ; contourné avec
   `DEVELOPER_DIR=/Library/Developer/CommandLineTools` (rien n'est changé sur le système).
 - Corrigé : la note de l'étape 1 qui proposait de supprimer `GLStudio-sauvegarde` (contraire aux règles).
-- Prochaine action : commit du nettoyage, puis suite de l'étape 3 (compléter BUGS.md avec les bugs ouverts du dépôt
-  d'origine, en commençant par #488, suppression d'une piste du mixer sans effet).
+- Action prévue à ce moment-là (faite depuis, voir l'étape 3) : commit du nettoyage, puis suite de l'étape 3
+  (compléter BUGS.md avec les bugs ouverts du dépôt d'origine, en commençant par #488).
+
+## Étape 3 — Analyse et correction des bugs (10–11/12/2026)
+- `ARCHITECTURE.md` : organisation du code (crates, threads, flux audio). `BUGS.md` : 15 bugs classés par gravité,
+  tous corrigés et testés, puis le tri de toutes les issues ouvertes du dépôt d'origine.
+- Corrections, une par commit, chacune avec un test qui échoue sans le correctif :
+  - gravité 1 : B1 notes bloquées (#507, be32964d), B3 récupération après plantage et sauvegarde auto toutes les
+    5 min (c324721b), B12 moteur surchargé qui bloquait Stop et la fermeture (#507, ece68f6b) ;
+  - gravité 2 : B2 dépendances vulnérables (be32964d), B5 niveau centre de Citrus (#305, 8e8023aa), B13 note-off
+    VST3 sans note id (#494, 1eefce8c) ;
+  - gravité 3 : B4 suppression de piste du mixer (#488, 704003c5), B6 noms de canaux FL 11 (#305, 8e8023aa),
+    B8 plugins natifs FL joués par leur CLAP (#402, 3947b029), B11 noms coupés du mixer Wide alt (#513, 57d46fb5),
+    B14 note tenue oubliée par le pool plein (#507, 2c9c6d6e) ;
+  - gravité 4 : B7 scrub vertical (#305, 8e8023aa), B9 fenêtres de plugin sous le Browser (#479, 1aa569f9),
+    B10 espace flexible de la barre d'outils (#489, a852f589), B15 sample inversé dessiné à l'endroit (#502,
+    8b5aaaeb).
+- Correctifs du dépôt d'origine portés : 6d0bbeb8, 729e3bd0, une partie de 7008c2e3 (le reste ferait doublon avec
+  B1). Le dépôt d'origine n'a rien de plus récent à porter.
+- Qualité : zéro avertissement du compilateur et de clippy (065c0f85). Le thread audio ne bloque toujours pas
+  (aucun verrou ni allocation ajoutés dans le rendu).
+- Vérification finale : `cargo test --workspace` : 2 863 tests OK, 0 échec, 62 ignorés (2 844 au début de
+  l'étape) ; `cargo clippy --workspace --all-targets` propre.
+- Reporté (fonctionnalités, pas des bugs) : mode compact du mixer (#513), forme d'onde plus précise du sampler
+  (#502) et les demandes listées en fin de `BUGS.md`.
