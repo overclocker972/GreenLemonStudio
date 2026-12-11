@@ -1,26 +1,29 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! Where Lemon Studio keeps its own files: settings, the remembered theme and design, presets, browser folders.
+//! Where GreenLemonStudio keeps its own files: settings, the remembered theme and design, presets, browser folders.
 //!
 //! One folder per user, shared by the application and its own plugins (a plugin runs in its own module and reads the
 //! theme from here itself):
 //!
-//! - Windows: `%APPDATA%\Lemon Studio`
-//! - macOS: `~/Library/Application Support/Lemon Studio`
-//! - Linux and other Unix: `$XDG_CONFIG_HOME/Lemon Studio`, else `~/.config/Lemon Studio`
+//! - Windows: `%APPDATA%\GreenLemonStudio`
+//! - macOS: `~/Library/Application Support/GreenLemonStudio`
+//! - Linux and other Unix: `$XDG_CONFIG_HOME/GreenLemonStudio`, else `~/.config/GreenLemonStudio`
 //!
 //! `OPENSTUDIO_USER_DIR` overrides the folder on every platform. Targets without a file system (the web) have none.
 
 use std::path::PathBuf;
 
 /// The folder's own name inside the platform's per-user settings folder.
-const APP: &str = "Lemon Studio";
+const APP: &str = "GreenLemonStudio";
 /// Its name before the rename to Lemon Studio (`legacy_dir`).
 const LEGACY: &str = "OpenStudio";
+/// Its name before the rename to GreenLemonStudio (`lemon_dir`).
+const LEMON: &str = "Lemon Studio";
 
-/// Lemon Studio's per-user folder, or `None` when the platform has none (or its variables are not set). It may not
+/// GreenLemonStudio's per-user folder, or `None` when the platform has none (or its variables are not set). It may not
 /// exist yet: writers create it.
 pub fn user_dir() -> Option<PathBuf> {
     if let Some(d) = var("OPENSTUDIO_USER_DIR") {
@@ -36,6 +39,15 @@ pub fn legacy_dir() -> Option<PathBuf> {
         return None;
     }
     platform_dir().map(|d| d.join(LEGACY))
+}
+
+/// Lemon Studio's per-user folder (`Lemon Studio` in the same place), which the app copies to [`user_dir`] once,
+/// leaving it as it is. `None` when `OPENSTUDIO_USER_DIR` chooses the folder.
+pub fn lemon_dir() -> Option<PathBuf> {
+    if var("OPENSTUDIO_USER_DIR").is_some() {
+        return None;
+    }
+    platform_dir().map(|d| d.join(LEMON))
 }
 
 /// A file or folder inside [`user_dir`].

@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -171,7 +172,7 @@ impl IHostApplication for HostApp {
         if name.is_null() {
             return kInvalidArgument;
         }
-        unsafe { write_str128(name, "Lemon Studio") };
+        unsafe { write_str128(name, "GreenLemonStudio") };
         kResultOk
     }
 

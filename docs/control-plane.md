@@ -26,8 +26,8 @@ answered before that. A connection that sends a line that isn't JSON (a web page
 error and is closed. On Linux and macOS prefer a socket path. Port `0` picks a free one.
 
 ```bash
-lemonstudio --control /tmp/lemon.sock song.flp
-lemonstudio --serve 7777 --control-level propose song.flp
+glstudio --control /tmp/lemon.sock song.flp
+glstudio --serve 7777 --control-level propose song.flp
 ```
 
 A Unix socket path is limited by the system: on macOS it can be at most 103 bytes long (104 with the terminating
@@ -38,7 +38,7 @@ folder (below) or a deep project folder easily passes that on macOS; a short one
 the project's file is never written (`save` needs `edit`), and Autosave copies only a project that changed.
 
 ```bash
-lemonstudio --serve /tmp/inspect.sock --control-level read song.flp
+glstudio --serve /tmp/inspect.sock --control-level read song.flp
 ```
 
 Without a window, the app reads the user folder's settings (Settings > MIDI's enabled inputs for `--serve-midi`, the

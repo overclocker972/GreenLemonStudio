@@ -1,12 +1,12 @@
 [package]
 name = "lemonstudio"
-description = "Lemon Studio: the program (its windows, around the interface and the session)"
+description = "GreenLemonStudio (based on Lemon Studio): the program (its windows, around the interface and the session)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "lemonstudio"
+name = "glstudio"
 path = "src/main.rs"
 
 [features]

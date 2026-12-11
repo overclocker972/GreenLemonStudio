@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -199,7 +200,7 @@ pub fn tick_headless(s: &mut Session) {
                     *enabled = Some(!c.enabled);
                 }
                 if let Err(e) = crate::control::apply_in(s, &crate::control::By::User, Some(MUTE_SOLO), vec![cmd]) {
-                    eprintln!("Lemon Studio: {e}");
+                    eprintln!("GreenLemonStudio: {e}");
                 }
             }
             Then::Cc { ch, n, v, .. } => forward_in(s, Msg::Cc { ch, n, v }, to.row),

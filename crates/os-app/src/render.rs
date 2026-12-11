@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
@@ -8,7 +9,7 @@
 //! plugins run offline at the render rate, and the song is written as a 32-bit float WAV. It also prints what plays
 //! each channel and mixer slot. No audio device is opened.
 //!
-//! `lemonstudio --render <project.flp> <out.wav> [--rate HZ] [--seconds S] [--from TICK] [--builtin-only]`
+//! `glstudio --render <project.flp> <out.wav> [--rate HZ] [--seconds S] [--from TICK] [--builtin-only]`
 //!
 //! - `--rate` (44100): the render rate; every plugin starts at it.
 //! - `--seconds`: stop after this many seconds of song.
@@ -57,20 +58,20 @@ impl Opts {
     }
 }
 
-/// `lemonstudio --render ...`: renders and returns the process's exit code (0 done, 1 failed, 2 wrong arguments).
+/// `glstudio --render ...`: renders and returns the process's exit code (0 done, 1 failed, 2 wrong arguments).
 pub fn cli(args: &[String]) -> i32 {
     let o = match parse(args) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("lemonstudio --render: {e}");
-            eprintln!("usage: lemonstudio --render <project.flp> <out.wav> [--rate HZ] [--seconds S] [--from TICK] [--builtin-only]");
+            eprintln!("glstudio --render: {e}");
+            eprintln!("usage: glstudio --render <project.flp> <out.wav> [--rate HZ] [--seconds S] [--from TICK] [--builtin-only]");
             return 2;
         }
     };
     match render(&o) {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("lemonstudio --render: {e}");
+            eprintln!("glstudio --render: {e}");
             1
         }
     }

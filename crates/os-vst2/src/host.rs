@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -20,7 +21,7 @@ use crate::abi::{host_op, Effect, TimeInfo, HOST_SUPPORTS};
 /// What the host reports as its VST version.
 const HOST_VERSION: isize = 2400;
 /// The host's vendor and product name.
-const HOST_NAME: &str = "Lemon Studio";
+const HOST_NAME: &str = "GreenLemonStudio";
 
 /// What a plugin told the host, and what it reads from it (shared with the instance).
 pub struct Shared {

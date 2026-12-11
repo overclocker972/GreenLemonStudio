@@ -16,7 +16,7 @@ Linux launchers from being lost.
 |---|---|---|
 | Windows | `LemonStudio.msi` | The updater replaces `LemonStudio.exe` |
 | Linux | `LemonStudio.AppImage` | The updater replaces the AppImage |
-| macOS | `LemonStudio.dmg`, dragged to Applications | The updater replaces `Lemon Studio.app` (from the release's zip) |
+| macOS | `LemonStudio.dmg`, dragged to Applications | The updater replaces `GreenLemonStudio.app` (from the release's zip) |
 
 A nightly is a separate program with its own name everywhere: `LemonStudioNightly.msi`,
 `LemonStudioNightly.AppImage`, `LemonStudioNightly.dmg`, installed beside Lemon Studio rather than over it. The two can
@@ -34,8 +34,8 @@ downloads them itself, so they carry no downloaded-from-the-internet mark.
 |---|---|---|---|
 | Windows | `%LOCALAPPDATA%\Programs\Lemon Studio\LemonStudio.exe` | `Lemon Studio.lnk` in the Start menu (no folder), and on the desktop if chosen | `%LOCALAPPDATA%\Lemon Studio\Updates\<channel>` |
 | Windows, nightly | `%LOCALAPPDATA%\Programs\Lemon Studio Nightly\LemonStudioNightly.exe` | `Lemon Studio Nightly.lnk` | as above |
-| macOS | `/Applications/Lemon Studio.app`, or wherever the user put it | The Dock | `~/Library/Caches/Lemon Studio/Updates/<channel>` |
-| Linux | `~/Applications/LemonStudio.AppImage`, or wherever the user put it | `~/.local/share/applications/lemonstudio.desktop` | `~/.cache/Lemon Studio/Updates/<channel>` |
+| macOS | `/Applications/GreenLemonStudio.app`, or wherever the user put it | The Dock | `~/Library/Caches/GreenLemonStudio/Updates/<channel>` |
+| Linux | `~/Applications/LemonStudio.AppImage`, or wherever the user put it | `~/.local/share/applications/glstudio.desktop` | `~/.cache/GreenLemonStudio/Updates/<channel>` |
 
 Settings, presets and the rest of the user folder stay where [os-paths](../crates/os-paths/src/lib.rs) puts them.
 Installing and uninstalling never touch them.
@@ -194,7 +194,7 @@ Things about Windows Installer's and WiX's windows that cost time to find, so th
 
 ## macOS
 
-`LemonStudio.dmg` opens a Finder window in Pith: `Lemon Studio.app` on the left, Applications on the right, an arrow
+`LemonStudio.dmg` opens a Finder window in Pith: `GreenLemonStudio.app` on the left, Applications on the right, an arrow
 between them, and under them the steps to open it the first time:
 
 1. Drag Lemon Studio to Applications.
@@ -202,7 +202,7 @@ between them, and under them the steps to open it the first time:
 3. Open **System Settings ▸ Privacy & Security** and choose **Open Anyway** next to Lemon Studio.
 
 The window also has `How to open Lemon Studio.txt`, which has the same steps and the Terminal command that does the same
-(`xattr -dr com.apple.quarantine "/Applications/Lemon Studio.app"`), to copy. Right-clicking and choosing Open no longer
+(`xattr -dr com.apple.quarantine "/Applications/GreenLemonStudio.app"`), to copy. Right-clicking and choosing Open no longer
 gets past this on macOS 15 and later.
 
 The `.dmg` is made by [tools/package/dmg.sh](../tools/package/dmg.sh) with `hdiutil` and Finder's own window settings,
@@ -258,7 +258,7 @@ To do, before the first nightly goes out, because copies already out there keep 
 To do with the installers:
 
 - [ ] Linux: the first-start offers above.
-- [ ] macOS: offer to move `Lemon Studio.app` to Applications when it is opened from the `.dmg` or from Downloads,
+- [ ] macOS: offer to move `GreenLemonStudio.app` to Applications when it is opened from the `.dmg` or from Downloads,
   rather than only saying it can't update itself from there; and the plugins offer.
 
 ## The website

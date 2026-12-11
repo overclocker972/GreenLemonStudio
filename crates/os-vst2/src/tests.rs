@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -447,7 +448,7 @@ fn the_host_answers_what_plugins_ask() {
     assert_eq!(ask(abi::host_op::SUPPORTS, c"offline"), 0);
     let mut buf = [0u8; 64];
     unsafe { mock::ask(e, abi::host_op::VENDOR_NAME, buf.as_mut_ptr().cast()) };
-    assert_eq!(text(&buf), "Lemon Studio");
+    assert_eq!(text(&buf), "GreenLemonStudio");
     assert_eq!(unsafe { mock::ask(e, abi::host_op::VERSION, std::ptr::null_mut()) }, 2400);
     assert_eq!(unsafe { mock::ask(e, abi::host_op::GET_BLOCK_SIZE, std::ptr::null_mut()) }, 1024, "the usual default before activation");
     if !cfg!(target_os = "macos") {

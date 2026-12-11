@@ -1,27 +1,28 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! `cargo run -p bundle-app [-- --install]` (macOS): builds Lemon Studio in release mode and writes
-//! `<target>/bundled/Lemon Studio.app`: the program, its icon and an `Info.plist` that lets the Finder open `.flp`
+//! `cargo run -p bundle-app [-- --install]` (macOS): builds GreenLemonStudio in release mode and writes
+//! `<target>/bundled/GreenLemonStudio.app`: the program, its icon and an `Info.plist` that lets the Finder open `.flp`
 //! projects with it and says why it uses the microphone (without that, macOS does not let an app hear its audio
-//! inputs: the mixer tracks' inputs and audio recording). The icon is made from the Icon Composer document
-//! `assets/logo/macOS.icon` by `tools/logo/macos-icon.sh`: `assets/lemonstudio.car` (the bundle's `Assets.car`) is the
-//! icon macOS 26 and later draw, in every appearance, and `assets/lemonstudio.icns` the one older macOS shows. The
+//! inputs: the mixer tracks' inputs and audio recording). The icon is drawn by `tools/logo/glstudio_icon.py`:
+//! `assets/glstudio.icns`. An `assets/glstudio.car` (an Icon Composer catalog, compiled by Xcode's `actool`), when there
+//! is one, becomes the bundle's `Assets.car`, the icon macOS 26 and later draw in every appearance. The
 //! bundle is signed ad hoc, as Apple silicon requires of any program it runs. `--install` copies it to
 //! `~/Applications`.
 //!
 //! The release workflow builds with `LEMON_VERSION` set (a nightly's `YEAR.MONTH.DAY.N`, or a release's semantic
 //! version), which the bundle's version follows; otherwise it is the workspace's. With `LEMON_CHANNEL` set to `nightly`
-//! it is `Lemon Studio Nightly.app`, an app of its own beside Lemon Studio, with the icon made from
-//! `assets/logo/macOS-nightly.icon` (`tools/logo/macos-icon.sh nightly`).
+//! it is `GreenLemonStudio Nightly.app`, an app of its own beside GreenLemonStudio, with the night icon
+//! `assets/glstudio-nightly.icns`.
 //!
 //! The macOS counterpart of Linux's desktop entry (`crates/os-app/assets/lemonstudio.desktop`).
 
 use std::path::PathBuf;
 use std::process::Command;
 
-const EXE: &str = "lemonstudio";
+const EXE: &str = "glstudio";
 
 /// What the bundle is called, and which icon it has.
 struct Identity {
@@ -33,9 +34,9 @@ struct Identity {
 
 fn identity(channel: Option<&str>) -> Identity {
     if channel == Some("nightly") {
-        Identity { name: "Lemon Studio Nightly", identifier: "io.github.itsalphaneon.lemonstudio.nightly", icon: "lemonstudio-nightly" }
+        Identity { name: "GreenLemonStudio Nightly", identifier: "com.overclocker972.glstudio.nightly", icon: "glstudio-nightly" }
     } else {
-        Identity { name: "Lemon Studio", identifier: "io.github.itsalphaneon.lemonstudio", icon: "lemonstudio" }
+        Identity { name: "GreenLemonStudio", identifier: "com.overclocker972.glstudio", icon: "glstudio" }
     }
 }
 
@@ -67,10 +68,13 @@ fn main() {
     std::fs::create_dir_all(&macos).expect("bundle folders");
     std::fs::create_dir_all(&resources).expect("bundle folders");
     std::fs::copy(target.join("release").join(EXE), macos.join(EXE)).expect("copy the program");
-    std::fs::write(contents.join("Info.plist"), info_plist(&id)).expect("Info.plist");
-    std::fs::write(contents.join("PkgInfo"), "APPL????").expect("PkgInfo");
     let assets = root.join("crates/os-app/assets");
-    std::fs::copy(assets.join(format!("{}.car", id.icon)), resources.join("Assets.car")).expect("copy the icon");
+    let car = assets.join(format!("{}.car", id.icon));
+    std::fs::write(contents.join("Info.plist"), info_plist(&id, car.exists())).expect("Info.plist");
+    std::fs::write(contents.join("PkgInfo"), "APPL????").expect("PkgInfo");
+    if car.exists() {
+        std::fs::copy(&car, resources.join("Assets.car")).expect("copy the icon");
+    }
     std::fs::copy(assets.join(format!("{}.icns", id.icon)), resources.join(format!("{EXE}.icns"))).expect("copy the icon");
     run(Command::new("codesign").args(["--force", "--sign", "-"]).arg(&app), "codesign");
     println!("{}", app.display());
@@ -100,8 +104,10 @@ fn versions() -> (String, String) {
     (short, full)
 }
 
-fn info_plist(id: &Identity) -> String {
+/// `catalog`: the bundle has an `Assets.car`, whose icon `CFBundleIconName` names.
+fn info_plist(id: &Identity, catalog: bool) -> String {
     let (short, version) = versions();
+    let icon_name = if catalog { format!("\n\t<key>CFBundleIconName</key>\n\t<string>{EXE}</string>") } else { String::new() };
     let Identity { name, identifier, .. } = id;
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -117,9 +123,7 @@ fn info_plist(id: &Identity) -> String {
 	<key>CFBundleIdentifier</key>
 	<string>{identifier}</string>
 	<key>CFBundleIconFile</key>
-	<string>{EXE}</string>
-	<key>CFBundleIconName</key>
-	<string>{EXE}</string>
+	<string>{EXE}</string>{icon_name}
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -135,7 +139,7 @@ fn info_plist(id: &Identity) -> String {
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lemon Studio records and monitors your audio inputs on its mixer tracks.</string>
+	<string>GreenLemonStudio records and monitors your audio inputs on its mixer tracks.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -164,16 +168,25 @@ mod tests {
     /// A nightly is an app of its own: its name, its identifier (so macOS keeps its permissions apart) and its icon.
     #[test]
     fn a_nightly_is_an_app_of_its_own() {
-        let plist = info_plist(&identity(Some("nightly")));
-        assert!(plist.contains("<string>Lemon Studio Nightly</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio.nightly</string>"), "{plist}");
+        let id = identity(Some("nightly"));
+        let plist = info_plist(&id, false);
+        assert_eq!(id.icon, "glstudio-nightly");
+        assert!(plist.contains("<string>GreenLemonStudio Nightly</string>") && plist.contains("<string>com.overclocker972.glstudio.nightly</string>"), "{plist}");
         for channel in [None, Some("stable")] {
             let id = identity(channel);
-            let plist = info_plist(&id);
-            assert_eq!(id.icon, "lemonstudio");
-            assert!(plist.contains("<string>Lemon Studio</string>") && plist.contains("<string>io.github.itsalphaneon.lemonstudio</string>"), "{plist}");
+            let plist = info_plist(&id, false);
+            assert_eq!(id.icon, "glstudio");
+            assert!(plist.contains("<string>GreenLemonStudio</string>") && plist.contains("<string>com.overclocker972.glstudio</string>"), "{plist}");
+            assert!(plist.contains("<key>CFBundleExecutable</key>\n\t<string>glstudio</string>"), "{plist}");
         }
-        // Both name the icon in the catalog as macos-icon.sh compiles it.
-        let nightly = info_plist(&identity(Some("nightly")));
-        assert!(nightly.contains("<key>CFBundleIconName</key>\n\t<string>lemonstudio</string>"), "{nightly}");
+    }
+
+    /// The catalog's icon is named only when the bundle has an `Assets.car`; the `.icns` is always there.
+    #[test]
+    fn the_icon_catalog_is_optional() {
+        let without = info_plist(&identity(None), false);
+        assert!(!without.contains("CFBundleIconName") && without.contains("<key>CFBundleIconFile</key>\n\t<string>glstudio</string>"), "{without}");
+        let with = info_plist(&identity(None), true);
+        assert!(with.contains("<key>CFBundleIconName</key>\n\t<string>glstudio</string>"), "{with}");
     }
 }

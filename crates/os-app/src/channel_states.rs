@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -66,7 +67,7 @@ fn save_as(app: &mut App, row: usize) -> Option<String> {
     let _ = std::fs::create_dir_all(&dir);
     let name = crate::presets::folder_name(&crate::edit::rack::channel_name(&app.state.session, row));
     let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Save channel state as", "channel state", crate::dialog::Then::SaveChannelState(row))
-        .filter("Lemon Studio channel state", &[EXT])
+        .filter("GreenLemonStudio channel state", &[EXT])
         .start(Some(&dir))
         .name(&format!("{name}.{EXT}"));
     app.file_dialog(dlg);

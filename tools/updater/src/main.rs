@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -37,7 +38,7 @@ use std::time::Duration;
 use serde_json::json;
 
 /// Where the releases are.
-const RELEASES: &str = "https://github.com/ItsAlphaNeon/Lemon-Studio/releases";
+const RELEASES: &str = "https://github.com/overclocker972/GreenLemonStudio/releases";
 
 /// The release key's public half (minisign), set by the release workflow from the repository's `MINISIGN_PUBLIC_KEY`.
 const KEY: Option<&str> = option_env!("LEMON_UPDATE_KEY");
@@ -181,7 +182,7 @@ fn apply(opts: &Opts) -> Result<(), String> {
     let outcome = if swap::wait_for_exit(pid, CLOSE_TIMEOUT) {
         swap::replace(&staged, &target)
     } else {
-        Err("Lemon Studio did not close".into())
+        Err("GreenLemonStudio did not close".into())
     };
     if outcome.is_ok() {
         // The download is not needed any more (`staged` is inside the staging folder; its record too).

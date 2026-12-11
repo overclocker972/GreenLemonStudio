@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -90,7 +91,7 @@ impl App {
         let start = root.join(USER_CATEGORY);
         let _ = std::fs::create_dir_all(&start);
         let name = format!("{}.{EXT}", crate::backup::project_name(self.state.session.path.as_deref()));
-        let dlg = FileDlg::new(Mode::Save, "Save as template", "template", Then::SaveTemplate).filter("Lemon Studio project", &[EXT]).start(Some(&start)).name(&name);
+        let dlg = FileDlg::new(Mode::Save, "Save as template", "template", Then::SaveTemplate).filter("GreenLemonStudio project", &[EXT]).start(Some(&start)).name(&name);
         self.file_dialog(dlg);
     }
 

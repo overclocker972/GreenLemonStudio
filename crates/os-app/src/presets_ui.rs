@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -133,7 +134,7 @@ pub fn run(app: &mut App, c: PCmd) -> Option<String> {
         PCmd::Rename(key) => {
             let cur = own_current(app, key)?;
             let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Rename preset", "preset", crate::dialog::Then::RenamePreset(key, cur.clone()))
-                .filter("Lemon Studio preset", &[EXT])
+                .filter("GreenLemonStudio preset", &[EXT])
                 .start(cur.parent())
                 .name(&format!("{}.{EXT}", shown_name(&cur)));
             app.file_dialog(dlg);
@@ -180,7 +181,7 @@ fn save_as(app: &mut App, key: usize) -> Option<String> {
     let _ = std::fs::create_dir_all(&dir);
     let start = app.state.session.plugins.presets.get(&key).map(|p| shown_name(p)).unwrap_or_else(|| "New preset".into());
     let dlg = crate::filedlg::FileDlg::new(crate::filedlg::Mode::Save, "Save preset as", "preset", crate::dialog::Then::SavePreset(key))
-        .filter("Lemon Studio preset", &[EXT])
+        .filter("GreenLemonStudio preset", &[EXT])
         .start(Some(&dir))
         .name(&format!("{start}.{EXT}"));
     app.file_dialog(dlg);

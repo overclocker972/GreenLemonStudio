@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -31,7 +32,7 @@ fn entry(info: &std::panic::PanicHookInfo) -> String {
     let thread = std::thread::current();
     let at = info.location().map_or_else(|| "an unknown place".to_string(), |l| format!("{}:{}", l.file(), l.line()));
     format!(
-        "{} Lemon Studio {} panicked on thread {} at {}: {}\n{}\n\n",
+        "{} GreenLemonStudio {} panicked on thread {} at {}: {}\n{}\n\n",
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
         crate::version::text(),
         thread.name().unwrap_or("(unnamed)"),

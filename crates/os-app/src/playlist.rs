@@ -4908,7 +4908,7 @@ pub(crate) fn render_job(s: &State, dir: &Path, name: &str, ticks: u32, ring: bo
 }
 
 pub(crate) fn render_dir(s: &State) -> PathBuf {
-    s.session.path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Rendered")).unwrap_or_else(|| std::env::temp_dir().join("Lemon Studio").join("Rendered"))
+    s.session.path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Rendered")).unwrap_or_else(|| std::env::temp_dir().join("GreenLemonStudio").join("Rendered"))
 }
 
 /// Tools > Export all playlist tracks (§10, OS): every track with unmuted clips on a playing track is rendered alone,

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=GreenLemonStudio
+GenericName=Digital Audio Workstation
+Comment=Pattern-based music production
+Exec=glstudio %f
+Icon=glstudio
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Music;
+StartupWMClass=glstudio
+Keywords=DAW;music;audio;sequencer;

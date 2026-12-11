@@ -1,8 +1,9 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! Embeds `os-app/assets/lemonstudio.ico` (a nightly's: `lemonstudio-nightly.ico`) as icon resource 1 and the version
+//! Embeds `os-app/assets/glstudio.ico` (a nightly's: `glstudio-nightly.ico`) as icon resource 1 and the version
 //! (`LEMON_VERSION`, else the workspace's) as the version resource (Windows). Uses the Windows SDK's `rc.exe` (or `$RC`);
 //! without it the build goes on and the exe just has no icon. Also sets `cfg(plugin_windows)` where plugin windows exist,
 //! `cfg(lemon_nightly)` when `LEMON_CHANNEL` is `nightly` (the icon).
@@ -64,12 +65,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "The Lemon Studio contributors"
+      VALUE "CompanyName", "overclocker972 and the Lemon Studio contributors"
       VALUE "FileDescription", "{name}"
       VALUE "FileVersion", "{text}"
-      VALUE "InternalName", "lemonstudio"
-      VALUE "LegalCopyright", "Copyright (C) 2026 ItsAlphaNeon and the Lemon Studio contributors. GPL-3.0-or-later."
-      VALUE "OriginalFilename", "lemonstudio.exe"
+      VALUE "InternalName", "glstudio"
+      VALUE "LegalCopyright", "Copyright (C) 2026 ItsAlphaNeon and the Lemon Studio contributors. Copyright (C) 2026 overclocker972. GPL-3.0-or-later."
+      VALUE "OriginalFilename", "glstudio.exe"
       VALUE "ProductName", "{name}"
       VALUE "ProductVersion", "{text}"
     END
@@ -94,8 +95,8 @@ fn main() {
         println!("cargo::rustc-cfg=plugin_windows");
     }
     println!("cargo:rerun-if-changed=../os-app/assets/lemonstudio.rc");
-    println!("cargo:rerun-if-changed=../os-app/assets/lemonstudio.ico");
-    println!("cargo:rerun-if-changed=../os-app/assets/lemonstudio-nightly.ico");
+    println!("cargo:rerun-if-changed=../os-app/assets/glstudio.ico");
+    println!("cargo:rerun-if-changed=../os-app/assets/glstudio-nightly.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
         || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
     {
@@ -107,7 +108,7 @@ fn main() {
     };
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let out = out_dir.join("lemonstudio.res");
-    let (ico, name) = if nightly { ("../os-app/assets/lemonstudio-nightly.ico", "Lemon Studio Nightly") } else { ("../os-app/assets/lemonstudio.ico", "Lemon Studio") };
+    let (ico, name) = if nightly { ("../os-app/assets/glstudio-nightly.ico", "GreenLemonStudio Nightly") } else { ("../os-app/assets/glstudio.ico", "GreenLemonStudio") };
     let ico = std::path::absolute(ico).expect("icon path");
     let script = out_dir.join("lemonstudio.rc");
     std::fs::write(&script, resource_script(&ico, &version, name)).expect("resource script");

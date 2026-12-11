@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // Copyright (C) 2026 thacer13
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
@@ -2247,7 +2248,7 @@ impl App {
             return;
         }
         if !self.state.session.plugins.hosted.contains_key(&key) {
-            self.state.message = Some("This slot's plugin is not hosted (no Lemon Studio version of it yet)".into());
+            self.state.message = Some("This slot's plugin is not hosted (no GreenLemonStudio version of it yet)".into());
             return;
         }
         #[cfg(not(plugin_windows))]

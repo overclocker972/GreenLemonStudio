@@ -1,4 +1,5 @@
 // Copyright (C) 2026 thacer13
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -208,14 +209,14 @@ pub fn serve_headless(at: &str, level: Level, token: Option<String>, project: Op
     crate::project_io::mark_saved(&mut ses, &crate::lemon_state::Looks::none());
     if let Some(p) = project {
         match crate::project_io::open_headless(&mut ses, &p) {
-            Ok(m) => eprintln!("Lemon Studio: {m}"),
-            Err(e) => eprintln!("Lemon Studio: {e}"),
+            Ok(m) => eprintln!("GreenLemonStudio: {m}"),
+            Err(e) => eprintln!("GreenLemonStudio: {e}"),
         }
     }
     let mut server = match start(at, level, || {}) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("Lemon Studio: could not listen at {at}: {e}");
+            eprintln!("GreenLemonStudio: could not listen at {at}: {e}");
             std::process::exit(1);
         }
     };
@@ -223,11 +224,11 @@ pub fn serve_headless(at: &str, level: Level, token: Option<String>, project: Op
     if token.is_some() {
         server.token = token;
     }
-    eprintln!("Lemon Studio: control plane {} ({level:?})", server.describe());
+    eprintln!("GreenLemonStudio: control plane {} ({level:?})", server.describe());
     ses.rpc_server = Some(server);
     if midi {
         ses.midi = crate::midi_in::MidiIn::open(&ses.settings, || {});
-        eprintln!("Lemon Studio: MIDI inputs {}", ses.midi.inputs.iter().filter(|i| i.open).map(|i| i.name.as_str()).collect::<Vec<_>>().join(", "));
+        eprintln!("GreenLemonStudio: MIDI inputs {}", ses.midi.inputs.iter().filter(|i| i.open).map(|i| i.name.as_str()).collect::<Vec<_>>().join(", "));
     }
     loop {
         serve_tick(&mut ses);
@@ -254,7 +255,7 @@ pub fn serve_tick(ses: &mut crate::session::Session) {
     crate::project_io::host_tick(ses);
     crate::midi_notes::tick_headless(ses);
     if let Some(e) = crate::backup::tick_headless(ses, std::time::Instant::now()) {
-        eprintln!("Lemon Studio: {e}");
+        eprintln!("GreenLemonStudio: {e}");
     }
     crate::edit::playlist::follow_audio(ses);
     let _ = crate::edit::rack::sync_playback(ses);

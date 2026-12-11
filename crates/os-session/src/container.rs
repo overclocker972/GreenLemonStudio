@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -522,7 +523,7 @@ pub fn open_patchers(s: &mut crate::session::Session, effects: &[crate::plugins:
         let place = format!("{}, slot {}", crate::edit::mixer::name(s, t), k + 1);
         let Some(slot) = crate::edit::mixer::track_mut(s, t).and_then(|m| m.slots[usize::from(k)].as_mut()) else { continue };
         let Some(patch) = patcher::parse(&slot.state) else {
-            left.push(format!("{place} (a state Lemon Studio does not read)"));
+            left.push(format!("{place} (a state GreenLemonStudio does not read)"));
             continue;
         };
         let order = match patch.serial_chain() {

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (C) 2026 ItsAlphaNeon
+# Copyright (C) 2026 overclocker972
 # SPDX-License-Identifier: GPL-3.0-or-later
 # This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -27,8 +28,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 
 case "$channel" in
-  stable) base=LemonStudio icon="$root/crates/os-app/assets/lemonstudio.ico" ;;
-  nightly) base=LemonStudioNightly icon="$root/crates/os-app/assets/lemonstudio-nightly.ico" ;;
+  stable) base=GreenLemonStudio icon="$root/crates/os-app/assets/glstudio.ico" ;;
+  nightly) base=GreenLemonStudioNightly icon="$root/crates/os-app/assets/glstudio-nightly.ico" ;;
   *) echo "channel must be stable or nightly, not $channel" >&2; exit 2 ;;
 esac
 

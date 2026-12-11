@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -230,16 +231,16 @@ mod tests {
     #[test]
     fn a_bundle_is_replaced_in_place() {
         let d = temp("bundle");
-        let (staged, target) = (d.join("staged/Lemon Studio.app"), d.join("Lemon Studio.app"));
+        let (staged, target) = (d.join("staged/GreenLemonStudio.app"), d.join("GreenLemonStudio.app"));
         std::fs::create_dir_all(staged.join("Contents/MacOS")).unwrap();
-        std::fs::write(staged.join("Contents/MacOS/lemonstudio"), b"new").unwrap();
+        std::fs::write(staged.join("Contents/MacOS/glstudio"), b"new").unwrap();
         std::fs::create_dir_all(target.join("Contents/MacOS")).unwrap();
-        std::fs::write(target.join("Contents/MacOS/lemonstudio"), b"old").unwrap();
+        std::fs::write(target.join("Contents/MacOS/glstudio"), b"old").unwrap();
         std::fs::write(target.join("Contents/stale"), b"gone after").unwrap();
         replace(&staged, &target).unwrap();
-        assert_eq!(std::fs::read(target.join("Contents/MacOS/lemonstudio")).unwrap(), b"new");
+        assert_eq!(std::fs::read(target.join("Contents/MacOS/glstudio")).unwrap(), b"new");
         assert!(!target.join("Contents/stale").exists());
-        assert!(!d.join(".Lemon Studio.app.old").exists());
+        assert!(!d.join(".GreenLemonStudio.app.old").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 

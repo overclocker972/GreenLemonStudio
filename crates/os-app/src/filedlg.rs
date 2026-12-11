@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -751,7 +752,7 @@ mod tests {
         std::fs::write(d.join("b.flp"), b"x").unwrap();
         std::fs::write(d.join("A.flp"), b"xyz").unwrap();
         std::fs::write(d.join("notes.txt"), b"").unwrap();
-        let f = FileDlg::new(Mode::Open, "Open", "test-list", Then::Nothing).filter("Lemon Studio project", &["flp"]).start(Some(&d)).opened();
+        let f = FileDlg::new(Mode::Open, "Open", "test-list", Then::Nothing).filter("GreenLemonStudio project", &["flp"]).start(Some(&d)).opened();
         let names: Vec<_> = f.entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["beats", "A.flp", "b.flp"]);
         assert_eq!(f.filters.last().unwrap().name, "All files");
@@ -772,7 +773,7 @@ mod tests {
         let d = tmp("save");
         std::fs::write(d.join("song.flp"), b"x").unwrap();
         std::fs::create_dir(d.join("sub")).unwrap();
-        let mut f = FileDlg::new(Mode::Save, "Save", "test-save", Then::Nothing).filter("Lemon Studio project", &["flp"]).start(Some(&d)).name("Untitled.flp").opened();
+        let mut f = FileDlg::new(Mode::Save, "Save", "test-save", Then::Nothing).filter("GreenLemonStudio project", &["flp"]).start(Some(&d)).name("Untitled.flp").opened();
         assert!(f.name.all, "the name starts selected");
         f.name.insert("tune");
         assert_eq!(f.name.text, "tune");

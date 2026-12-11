@@ -7,7 +7,8 @@ The details that used to be in the README. For how to install and use Lemon Stud
 
 ## Running from source
 
-`cargo run -p lemonstudio --release` builds and runs Lemon Studio. Before Lemon Studio starts, it also rebuilds Lemon Studio's
+`cargo run -p lemonstudio --release` builds and runs GreenLemonStudio (the package keeps Lemon Studio's name; the program
+it builds is `glstudio`, `target/release/glstudio`). Before Lemon Studio starts, it also rebuilds Lemon Studio's
 own plugins and installs the ones that changed as VST3 and CLAP plugins, in the folders where other DAWs find them. Lemon
 Studio itself has every one of them built in and needs no plugin files. A plugin that is new or updated in the repository
 shows up in other DAWs at the next run. The first run builds every plugin, which takes a few minutes more; later runs
@@ -30,7 +31,7 @@ cargo run -p lemonstudio --release -- --render path/to/project.lemon out.wav [--
 
 `--builtin-only` hosts only Lemon Studio's own plugins, for a render that is the same on every machine.
 
-On Windows, `lemonstudio.exe` is a GUI program: started from Explorer, the Start menu or a shortcut it opens no console
+On Windows, `glstudio.exe` is a GUI program: started from Explorer, the Start menu or a shortcut it opens no console
 window. Under `cargo run` its output goes to the terminal as before. Started directly from a terminal it prints there too,
 but the terminal does not wait for it: for `--render`, add `| Out-Default` in PowerShell (or use `start /wait` in `cmd`)
 to wait until the render is done.

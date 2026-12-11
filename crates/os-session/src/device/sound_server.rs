@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -57,7 +58,7 @@ impl Conn {
         let reply: protocol::AuthReply = c.ask(Command::Auth(auth))?;
         c.version = c.version.min(reply.version);
         let mut props = protocol::Props::new();
-        props.set(protocol::Prop::ApplicationName, c"Lemon Studio");
+        props.set(protocol::Prop::ApplicationName, c"GreenLemonStudio");
         let _: protocol::SetClientNameReply = c.ask(Command::SetClientName(props))?;
         Ok(Some(c))
     }

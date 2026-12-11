@@ -18,7 +18,7 @@ Each release has:
 
 - `LemonStudio.exe` (a nightly: `LemonStudioNightly.exe`)
 - `LemonStudio.AppImage` (a nightly: `LemonStudioNightly.AppImage`), built on Ubuntu 22.04 by [tools/package/appimage.sh](../tools/package/appimage.sh)
-- `LemonStudio-<version>-macos-aarch64.zip`, holding `Lemon Studio.app` (a nightly: `Lemon-Studio-Nightly-macOS-arm64.zip`,
+- `LemonStudio-<version>-macos-aarch64.zip`, holding `GreenLemonStudio.app` (a nightly: `Lemon-Studio-Nightly-macOS-arm64.zip`,
   holding `Lemon Studio Nightly.app`), signed ad hoc and not notarized
 - `LemonStudio-Plugins-<version>-<platform>.zip` (a nightly: `Lemon-Studio-Nightly-Plugins-<Windows-x64|Linux-x64|macOS-arm64>.zip`):
   the VST3 and CLAP plugins for other DAWs, with a `README.txt` on where they go

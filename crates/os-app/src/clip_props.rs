@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -477,8 +478,8 @@ mod tests {
         assert_eq!(pitch_label(&c), None);
     }
 
-    /// Writes `.lemon` projects for checking the playlist's clip edits in the real app (`lemonstudio <file> --view
-    /// playlist --wait --screenshot <png>`, `lemonstudio --render <file> <wav> --builtin-only`) into the folder named by
+    /// Writes `.lemon` projects for checking the playlist's clip edits in the real app (`glstudio <file> --view
+    /// playlist --wait --screenshot <png>`, `glstudio --render <file> <wav> --builtin-only`) into the folder named by
     /// `OS_PLAYLIST_CHECK_DIR`: `ramp.wav` (a rising 2 s ramp), `props.lemon` (the ramp plain on track 1, reversed and
     /// panned left on track 2, an octave up on track 3), `reversed.lemon`, `pitched.lemon`, `chop.lemon` (chopped by
     /// beat), `merge.lemon` (two pattern clips merged) and `clone.lemon` (track 1 cloned). Each project is opened again

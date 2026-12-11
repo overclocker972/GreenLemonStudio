@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -153,7 +154,7 @@ pub fn unsupported(path: &Path) -> Option<String> {
         return Some(NO_BRIDGE.into());
     }
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) && macho_cpus(&file).is_some_and(|c| !c.is_empty() && !c.contains(&CPU_ARM64)) {
-        return Some("built for Intel Macs only, which Lemon Studio on Apple silicon cannot load".into());
+        return Some("built for Intel Macs only, which GreenLemonStudio on Apple silicon cannot load".into());
     }
     None
 }

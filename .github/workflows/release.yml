@@ -175,7 +175,7 @@ jobs:
           mkdir -p dist "plugins/LemonStudio-Plugins-$v/VST3" "plugins/LemonStudio-Plugins-$v/CLAP"
           case "$RUNNER_OS" in
             Windows)
-              cp target/release/lemonstudio.exe "dist/$program.exe"
+              cp target/release/glstudio.exe "dist/$program.exe"
               ;;
             Linux)
               # A fixed version with its checksum: this goes into a release that installed copies trust.
@@ -184,10 +184,10 @@ jobs:
               echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum -c -
               chmod +x "$RUNNER_TEMP/appimagetool"
               APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="$RUNNER_TEMP/appimagetool" \
-                bash tools/package/appimage.sh target/release/lemonstudio "$v" "dist/$program.AppImage" "$LEMON_CHANNEL"
+                bash tools/package/appimage.sh target/release/glstudio "$v" "dist/$program.AppImage" "$LEMON_CHANNEL"
               ;;
             macOS)
-              app="Lemon Studio"; [ "$LEMON_CHANNEL" = nightly ] && app="Lemon Studio Nightly"
+              app="GreenLemonStudio"; [ "$LEMON_CHANNEL" = nightly ] && app="GreenLemonStudio Nightly"
               ditto -c -k --keepParent "target/bundled/$app.app" "dist/LemonStudio-$v-$PLATFORM.zip"
               ;;
           esac
@@ -261,7 +261,7 @@ jobs:
           import names
           changes = open(sys.argv[1], encoding="utf-8").read().strip()
           text = open("tools/package/release-notes.md", encoding="utf-8").read()
-          app = "Lemon Studio Nightly" if os.environ["CHANNEL"] == "nightly" else "Lemon Studio"
+          app = "GreenLemonStudio Nightly" if os.environ["CHANNEL"] == "nightly" else "GreenLemonStudio"
           fields = {"INTRO": sys.argv[2], "APP": app, "CHANGES": changes}
           # {WINDOWS_INSTALLER}, {LINUX_PROGRAM}, {MACOS_PLUGINS} and so on: the release's own file names.
           for p, files in names.published(os.environ["CHANNEL"], os.environ["VERSION"]).items():

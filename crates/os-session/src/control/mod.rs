@@ -1,4 +1,5 @@
 // Copyright (C) 2026 thacer13
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -840,7 +841,7 @@ pub fn describe() -> serde_json::Value {
         ("save", "edit", "Save the project (asks the user when running with a window)"),
     ];
     serde_json::json!({
-        "app": "Lemon Studio",
+        "app": "GreenLemonStudio",
         "version": crate::version::VERSION,
         "protocol": rpc::PROTOCOL,
         "levels": ["read", "propose", "edit"],

@@ -1,4 +1,5 @@
 // Copyright (C) 2026 ItsAlphaNeon
+// Copyright (C) 2026 overclocker972
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
@@ -11,9 +12,9 @@ pub const WEBSITE_URL: &str = "https://getlemonstudio.app/";
 pub const HELP_INDEX_URL: &str = "https://getlemonstudio.app/wiki/";
 pub const SHORTCUTS_URL: &str = "https://getlemonstudio.app/wiki/reference/keyboard-shortcuts/";
 pub const TROUBLESHOOTING_URL: &str = "https://getlemonstudio.app/wiki/reference/troubleshooting/";
-pub const WHATS_NEW_URL: &str = "https://github.com/ItsAlphaNeon/Lemon-Studio/releases";
-pub const REPORT_BUG_URL: &str = "https://github.com/ItsAlphaNeon/Lemon-Studio/issues/new/choose";
-pub const SOURCE_CODE_URL: &str = "https://github.com/ItsAlphaNeon/Lemon-Studio";
+pub const WHATS_NEW_URL: &str = "https://github.com/overclocker972/GreenLemonStudio/releases";
+pub const REPORT_BUG_URL: &str = "https://github.com/overclocker972/GreenLemonStudio/issues/new/choose";
+pub const SOURCE_CODE_URL: &str = "https://github.com/overclocker972/GreenLemonStudio";
 
 /// HELP ▸ Tutorials ▸, as (entry, page): the wiki's pages for starting out, in the order it gives them.
 pub const TUTORIALS: [(&str, &str); 5] = [
