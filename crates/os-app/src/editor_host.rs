@@ -835,7 +835,9 @@ pub mod test_frames {
             *self.detached.borrow_mut() = on;
             self.log.borrow_mut().push(format!("detached {on}"));
         }
-        fn clip_to(&self, _work: [i32; 4], _covers: &[[i32; 4]]) {}
+        fn clip_to(&self, work: [i32; 4], covers: &[[i32; 4]]) {
+            self.log.borrow_mut().push(format!("clip {} {work:?} {covers:?}", self.hwnd));
+        }
         fn hwnd(&self) -> isize {
             self.hwnd
         }
@@ -893,15 +895,15 @@ pub mod test_frames {
 }
 
 #[cfg(all(test, plugin_windows))]
-mod frame_tests {
+pub(crate) mod frame_tests {
     use super::test_frames::{Log, Recording};
     use super::*;
     use std::sync::{Arc, Mutex};
 
     /// A plugin whose editor opens at 300×200 in whatever area it is given.
-    struct Editing {
-        desc: os_host::Descriptor,
-        open: bool,
+    pub(crate) struct Editing {
+        pub desc: os_host::Descriptor,
+        pub open: bool,
     }
     impl os_engine::Instrument for Editing {
         fn note_on(&mut self, _: u32, _: u8, _: f32) {}
@@ -950,11 +952,11 @@ mod frame_tests {
     }
 
     /// A plugin of no stock kind (a stock one opens in the app's own window where that exists).
-    fn desc() -> os_host::Descriptor {
+    pub(crate) fn desc() -> os_host::Descriptor {
         os_host::Descriptor { format: os_host::Format::Clap, id: "test.editing".into(), name: "Editing".into(), vendor: String::new(), version: String::new(), features: Vec::new(), kind: os_host::Kind::Instrument, path: std::path::PathBuf::new() }
     }
 
-    fn info(name: &str) -> ChannelInfo {
+    pub(crate) fn info(name: &str) -> ChannelInfo {
         ChannelInfo { name: name.into(), icon: None, target: "Bus 1".into(), enabled: true, volume: 0.78, pan: 0.0, pitch_cents: 0, range: 2, track: 1, max_track: 125, misc: None }
     }
 

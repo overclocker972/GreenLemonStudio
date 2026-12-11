@@ -1361,6 +1361,14 @@ impl State {
         Rect::new(left, top, (self.screen.0 - left).max(0.0), (self.screen.1 - top).max(0.0))
     }
 
+    /// Where the floating windows show: below the toolbar, the whole width. They are stacked above the browser panel
+    /// (`views::paint` paints it first), so one dragged over it covers it; docked plugin windows are clipped to this,
+    /// not to the workspace, to stack the same way (#479).
+    pub fn float_area(&self) -> Rect {
+        let top = views::work_y(self);
+        Rect::new(0.0, top, self.screen.0.max(0.0), (self.screen.1 - top).max(0.0))
+    }
+
     /// The window's floating rect, kept at least its minimum size and at most the screen's, with its part in the
     /// workspace (`win_clamp::keep`).
     pub fn float_rect(&self, w: Win) -> Rect {
@@ -2994,8 +3002,9 @@ impl App {
         }
     }
 
-    /// Docked plugin windows (native children) join `State::z` and are clipped to the workspace minus the drawn
-    /// windows above them and the overlays (spec: ui/plugin-window.md "Docking"). Detached windows leave `State::z`.
+    /// Docked plugin windows (native children) join `State::z` and are clipped to where floating windows show
+    /// (`State::float_area`: over the browser panel too, as the drawn windows are) minus the drawn windows above them and
+    /// the overlays (spec: ui/plugin-window.md "Docking"). Detached windows leave `State::z`.
     #[cfg(plugin_windows)]
     fn clip_docked(&mut self) {
         let docked = self.state.editor_host.docked();
@@ -3008,7 +3017,7 @@ impl App {
         let k = self.state.session.plugins.scale;
         let (ox, oy) = self.canvas_off;
         let px = |r: Rect| [(r.x * k).floor() as i32 + ox, (r.y * k).floor() as i32 + oy, (r.right() * k).ceil() as i32 + ox, (r.bottom() * k).ceil() as i32 + oy];
-        let work = px(self.state.work_rect());
+        let work = px(self.state.float_area());
         let over: Vec<[i32; 4]> = self.overlays.iter().map(|&r| px(r.outset(2.0))).collect();
         let z = self.state.z.clone();
         let stacked: Vec<usize> = z.iter().filter_map(|w| if let Win::Hosted(r) = w { Some(*r) } else { None }).collect();
@@ -10370,6 +10379,31 @@ mod tests {
 
     /// Slots holding the file's parametric EQ get a Lemon Parametric EQ instance and show its name; adding the EQ
     /// stores the file's EQ (spec: plugins/lemon-parametric-eq-2.md §8).
+    /// A docked plugin window is clipped to where the drawn windows show, the browser panel included, so one dragged
+    /// over the browser covers it as the channel rack does instead of hiding under it (#479).
+    #[cfg(plugin_windows)]
+    #[test]
+    fn docked_plugin_windows_are_clipped_over_the_browser() {
+        use crate::editor_host::frame_tests::{desc, info, Editing};
+        use crate::editor_host::test_frames::{Log, Recording};
+        use std::sync::{Arc, Mutex};
+        let mut a = App::new(None);
+        a.state.show_browser = true;
+        a.state.screen = (1280.0, 800.0);
+        let log: Log = Default::default();
+        a.state.editor_host.frames = Box::new(Recording(log.clone()));
+        a.state.session.plugins.scale = 1.0;
+        let p = Arc::new(Mutex::new(Editing { desc: desc(), open: false }));
+        a.state.session.plugins.hosted.insert(0, os_session::plugins::Hosted::new(p));
+        a.state.editor_host.open_window(&mut a.state.session.plugins, 0, info("Keys")).unwrap();
+        assert!(a.state.work_rect().x > 0.0, "the browser panel takes the left of the window");
+        a.clip_docked();
+        let clip = log.borrow().iter().rev().find(|l| l.starts_with("clip ")).cloned().expect("the docked window was clipped");
+        let area = a.state.float_area();
+        let want = format!("clip 1 [0, {}, {}, {}]", area.y.floor() as i32, area.right().ceil() as i32, area.bottom().ceil() as i32);
+        assert!(clip.starts_with(&want), "{clip} should start with {want}");
+    }
+
     #[test]
     #[cfg(feature = "stock-parametric-eq-2")]
     fn parametric_eq_slots_are_hosted() {

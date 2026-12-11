@@ -1468,6 +1468,27 @@ mod tests {
         app.state.browser_opts.remove(view::OPT_AUTOHIDE);
     }
 
+    /// #479: a window dragged over the browser covers it, a docked plugin window as the drawn ones do. Plugin windows
+    /// are clipped to `State::float_area`, which takes in the browser panel, not to the workspace right of it.
+    #[test]
+    fn plugin_windows_cover_the_browser_like_the_other_windows() {
+        let mut app = App::new(None);
+        assert!(app.state.browser_shown());
+        let (bw, top) = (crate::views::browser_w(&app.state), crate::views::work_y(&app.state));
+        let (area, work) = (app.state.float_area(), app.state.work_rect());
+        let panel = Rect::new(0.0, top, bw, app.state.screen.1 - top);
+        assert_eq!((area.x, area.y, area.right(), area.bottom()), (0.0, work.y, work.right(), work.bottom()));
+        assert!(area.contains(panel.x, panel.y) && area.contains(panel.right() - 1.0, panel.bottom() - 1.0), "the panel is under it");
+        assert!(!work.contains(panel.x, panel.y), "the workspace alone would hide a window over the panel");
+        // The channel rack, a drawn window, dragged over the browser stays there, in the area.
+        app.state.rack_pos = (4.0, top + 40.0);
+        let r = crate::views::rack::rect(&app.state);
+        assert!(r.x < bw && area.contains(r.x, r.y), "{r:?}");
+        // Browser hidden: the same area.
+        app.state.show_browser = false;
+        assert_eq!((app.state.float_area().x, app.state.float_area().w), (0.0, app.state.work_rect().w));
+    }
+
     /// A temporary folder holding `files` (paths relative to it; audio files get a short WAV, others nothing).
     fn folder(name: &str, files: &[&str]) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("os_{name}_{}", std::process::id()));
