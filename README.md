@@ -6,7 +6,7 @@
 
 <p>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-F4C2D7?style=flat-square">
+  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-F4C2D7?style=flat-square">
   <img alt="macOS Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-black?style=flat-square">
 </p>
 
@@ -46,9 +46,31 @@ originaux ne sont ni déplacés ni modifiés.
 
 ### Installer
 
-Téléchargez `GreenLemonStudio-1.0.0.dmg` depuis la page [Releases](../../releases), ouvrez-le et glissez
+Téléchargez `GreenLemonStudio-1.0.1.dmg` depuis la page [Releases](../../releases), ouvrez-le et glissez
 GreenLemonStudio dans Applications. L'application n'est pas signée. Au premier lancement, faites un clic droit puis
 **Ouvrir**, ou autorisez-la dans Réglages Système → Confidentialité et sécurité.
+
+### Utiliser l'assistant IA
+
+1. **Choisir un fournisseur** (une seule fois).
+   - **Claude** (en ligne, payant à l'usage) : créez une clé API sur
+     [console.anthropic.com](https://console.anthropic.com/), puis collez-la dans le champ **Clé API** de
+     l'assistant. Elle est rangée dans le Trousseau macOS ; **Oublier la clé** l'efface.
+   - **Ollama** (gratuit, tout reste sur le Mac) : installez [Ollama](https://ollama.com/), puis dans un terminal
+     `ollama pull llama3.1`. Choisissez **Ollama (local)** dans l'assistant. L'adresse par défaut
+     (`http://localhost:11434`) convient dans la plupart des cas.
+2. **Ouvrir l'assistant** : **Cmd+I**, ou le menu **TOOLS ▸ AI assistant...**
+3. **Décrire ce que vous voulez** dans **Demande**, par exemple « trap sombre en la mineur, 140 BPM ».
+4. **Choisir le mode** et la longueur (**Mesures** : 1, 2, 4 ou 8).
+   - Créer : **Batterie**, **Mélodie**, **Accords**, **Basse / 808**, **Beat complet**.
+   - Partir du pattern ouvert : **Variation**, **Continuer**, **Harmoniser**, **Humaniser** (décale un peu le
+     rythme et les vélocités, comme un vrai musicien).
+5. **Entrée** lance la génération. L'aperçu s'affiche dans la fenêtre. **Entrée** encore l'insère dans un
+   nouveau pattern ; **Effacer** le jette pour réessayer ; **Échap** ferme.
+6. Le résultat ne vous plaît pas après l'insertion ? **Cmd+Z** l'annule d'un coup.
+
+Avec Claude, **Opus** donne les meilleurs résultats, **Haiku** répond le plus vite. Avec Ollama, un modèle plus
+gros (par exemple `llama3.1:70b`) écrit de meilleures idées, mais demande beaucoup de mémoire.
 
 ### Compiler depuis les sources
 
@@ -113,9 +135,32 @@ changed.
 
 ### Install
 
-Download `GreenLemonStudio-1.0.0.dmg` from the [Releases](../../releases) page, open it and drag GreenLemonStudio to
+Download `GreenLemonStudio-1.0.1.dmg` from the [Releases](../../releases) page, open it and drag GreenLemonStudio to
 Applications. The app isn't signed. The first time, right-click it and choose **Open**, or allow it in System
 Settings → Privacy & Security.
+
+### Using the AI assistant
+
+1. **Pick a provider** (once).
+   - **Claude** (online, pay per use): create an API key at [console.anthropic.com](https://console.anthropic.com/)
+     and paste it into the assistant's **Clé API** field. It is stored in the macOS Keychain; **Oublier la clé**
+     removes it.
+   - **Ollama** (free, nothing leaves your Mac): install [Ollama](https://ollama.com/), then run
+     `ollama pull llama3.1` in a terminal. Choose **Ollama (local)** in the assistant. The default address
+     (`http://localhost:11434`) is usually right.
+2. **Open the assistant**: **Cmd+I**, or **TOOLS ▸ AI assistant...**
+3. **Describe what you want** in **Demande**, for example "dark trap in A minor, 140 BPM".
+4. **Pick a mode** and a length (**Mesures**: 1, 2, 4 or 8 bars).
+   - Create: **Batterie** (drums), **Mélodie** (melody), **Accords** (chords), **Basse / 808**, **Beat complet**
+     (full beat).
+   - Start from the open pattern: **Variation**, **Continuer** (continue), **Harmoniser** (harmonize),
+     **Humaniser** (humanize: small timing and velocity changes, like a real player).
+5. **Enter** generates. The preview shows in the window. **Enter** again inserts it into a new pattern;
+   **Effacer** (clear) drops it so you can try again; **Esc** closes.
+6. Changed your mind after inserting? **Cmd+Z** undoes it in one step.
+
+With Claude, **Opus** gives the best results and **Haiku** is the fastest. With Ollama, a bigger model (such as
+`llama3.1:70b`) writes better ideas but needs a lot of memory.
 
 ### Build from source
 
