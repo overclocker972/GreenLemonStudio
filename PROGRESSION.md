@@ -45,19 +45,19 @@
 - `ARCHITECTURE.md` : organisation du code (crates, threads, flux audio). `BUGS.md` : 15 bugs classés par gravité,
   tous corrigés et testés, puis le tri de toutes les issues ouvertes du dépôt d'origine.
 - Corrections, une par commit, chacune avec un test qui échoue sans le correctif :
-  - gravité 1 : B1 notes bloquées (#507, be32964d), B3 récupération après plantage et sauvegarde auto toutes les
-    5 min (c324721b), B12 moteur surchargé qui bloquait Stop et la fermeture (#507, ece68f6b) ;
-  - gravité 2 : B2 dépendances vulnérables (be32964d), B5 niveau centre de Citrus (#305, 8e8023aa), B13 note-off
-    VST3 sans note id (#494, 1eefce8c) ;
-  - gravité 3 : B4 suppression de piste du mixer (#488, 704003c5), B6 noms de canaux FL 11 (#305, 8e8023aa),
-    B8 plugins natifs FL joués par leur CLAP (#402, 3947b029), B11 noms coupés du mixer Wide alt (#513, 57d46fb5),
-    B14 note tenue oubliée par le pool plein (#507, 2c9c6d6e) ;
-  - gravité 4 : B7 scrub vertical (#305, 8e8023aa), B9 fenêtres de plugin sous le Browser (#479, 1aa569f9),
-    B10 espace flexible de la barre d'outils (#489, a852f589), B15 sample inversé dessiné à l'endroit (#502,
-    8b5aaaeb).
+  - gravité 1 : B1 notes bloquées (#507, 28e2eec3), B3 récupération après plantage et sauvegarde auto toutes les
+    5 min (be497774), B12 moteur surchargé qui bloquait Stop et la fermeture (#507, d288f78a) ;
+  - gravité 2 : B2 dépendances vulnérables (28e2eec3), B5 niveau centre de Citrus (#305, 77383c72), B13 note-off
+    VST3 sans note id (#494, 202e08b8) ;
+  - gravité 3 : B4 suppression de piste du mixer (#488, 71d71a78), B6 noms de canaux FL 11 (#305, 77383c72),
+    B8 plugins natifs FL joués par leur CLAP (#402, e59b5476), B11 noms coupés du mixer Wide alt (#513, 11d48873),
+    B14 note tenue oubliée par le pool plein (#507, fec82569) ;
+  - gravité 4 : B7 scrub vertical (#305, 77383c72), B9 fenêtres de plugin sous le Browser (#479, d2ae9e19),
+    B10 espace flexible de la barre d'outils (#489, 3612a194), B15 sample inversé dessiné à l'endroit (#502,
+    8bbd0442).
 - Correctifs du dépôt d'origine portés : 6d0bbeb8, 729e3bd0, une partie de 7008c2e3 (le reste ferait doublon avec
   B1). Le dépôt d'origine n'a rien de plus récent à porter.
-- Qualité : zéro avertissement du compilateur et de clippy (065c0f85). Le thread audio ne bloque toujours pas
+- Qualité : zéro avertissement du compilateur et de clippy (f0a53ad6). Le thread audio ne bloque toujours pas
   (aucun verrou ni allocation ajoutés dans le rendu).
 - Vérification finale : `cargo test --workspace` : 2 863 tests OK, 0 échec, 62 ignorés (2 844 au début de
   l'étape) ; `cargo clippy --workspace --all-targets` propre.
@@ -106,11 +106,10 @@
 ## Étape 7 — Publication (11/12/2026)
 - Licence GPL-3.0 et THIRD-PARTY-NOTICES conservées ; README bilingue FR/EN ; CHANGELOG 1.0.0.
 - Recherche de secrets : aucune clé (seulement une fausse clé de test) ; nom du disque de travail retiré de
-  DECISIONS.md (il reste dans l'historique, commit 106c5302).
-- `GreenLemonStudio-1.0.0.dmg` (15,9 Mo, SHA-256 `f4ceb584…a1a3d5`) construit par `bundle-app` + `dmg.sh`
+  DECISIONS.md (puis de tout l'historique, voir « Nettoyage et passage en public »).
+- `GreenLemonStudio-1.0.0.dmg` (15,9 Mo, SHA-256 `0f35133d…0a0177`, reconstruit le 11/12) construit par `bundle-app` + `dmg.sh`
   (avec `DEVELOPER_DIR=/Library/Developer/CommandLineTools`, la licence Xcode n'étant pas acceptée).
-- Dépôt **privé** `overclocker972/GreenLemonStudio`, tag et Release `v1.0.0`. Passage en public : en attente de
-  l'accord de l'utilisateur.
+- Dépôt `overclocker972/GreenLemonStudio`, tag et Release `v1.0.0` (public depuis le 11/12, voir plus bas).
 
 ## v1.0.1 — Vérification des 4 points (11/12/2026)
 - **IA** : `os-ai` 13 tests OK, `ai_ui` 4 tests OK. Seul accès jusque-là : Cmd+I ; ajout de l'entrée
@@ -123,7 +122,21 @@
   outils du piano roll (arpège, strum, chop, accords, quantize, randomize, LFO, gamme), tapper, clavier tactile.
   Rien de manquant d'évident.
 - `cargo test --workspace` : 2 889 OK, 0 échec ; clippy propre. Tag et Release `v1.0.1`
-  (`GreenLemonStudio-1.0.1.dmg`, SHA-256 `4ca2dacb…4c09c5`).
+  (`GreenLemonStudio-1.0.1.dmg`, SHA-256 `a05cc05e…d019d6`, reconstruit le 11/12).
 - Réglages Lemon Studio copiés vers `~/Library/Application Support/GreenLemonStudio` (ce que l'app fait au
-  premier lancement). Suppression de l'ancien dossier, de `.freebuff/` et passage du dépôt en public : bloqués
-  par les permissions de Claude Code, à faire par l'utilisateur.
+  premier lancement).
+
+## Nettoyage et passage en public (11/12/2026)
+- Historique réécrit (`git filter-branch`, 22 commits de GLStudio) : le nom du disque de travail et le chemin
+  du dossier personnel n'apparaissent plus dans aucun fichier ni aucun commit. L'arbre de travail est identique.
+  Les SHA de ce fichier sont les nouveaux. Ancien historique gardé hors du dépôt dans
+  `GreenLemonStudio-historique-avant-nettoyage.bundle`, à côté du dossier du projet.
+- Programme : `bundle-app` compile avec `--remap-path-prefix` (le dossier personnel devient `~`), et le
+  recompilage des plugins lit le dossier du projet à l'exécution au lieu de l'inscrire dans le programme
+  (2584f18f). Les deux .dmg ont été reconstruits et vérifiés (aucun chemin personnel), puis remplacés dans
+  les Releases avec leurs nouveaux SHA-256 :
+  - 1.0.0 (depuis le tag, code inchangé) : `0f35133d857c86db9b7abe8bd3571c1a4925fa9f7d02fd0e8315ff04e71a0177`
+  - 1.0.1 (depuis 2584f18f) : `a05cc05e4c481a77980e8b6e910e49a374c2bc8746d9a8ac549b605fadd019d6`
+- Dépôt passé en **public** avec l'accord de l'utilisateur.
+- Supprimés avec son accord : `.freebuff/` et `~/Library/Application Support/Lemon Studio` (réglages déjà
+  copiés à l'identique dans `GreenLemonStudio`). `GLStudio-sauvegarde` n'a pas été touché.
