@@ -26,6 +26,8 @@ use std::path::PathBuf;
 use std::process::Command;
 
 const EXE: &str = "glstudio";
+/// The helper that runs Apple's on-device model (crates/os-ai/swift).
+const APPLE_AI: &str = "glstudio-apple-ai";
 
 /// What the bundle is called, and which icon it has.
 struct Identity {
@@ -72,6 +74,15 @@ fn main() {
     std::fs::create_dir_all(&macos).expect("bundle folders");
     std::fs::create_dir_all(&resources).expect("bundle folders");
     std::fs::copy(target.join("release").join(EXE), macos.join(EXE)).expect("copy the program");
+    // The Apple Intelligence helper (os-ai's build script makes it when the Mac's SDK has FoundationModels); the
+    // program looks for it next to itself.
+    let helper = target.join("release").join(APPLE_AI);
+    if helper.is_file() {
+        std::fs::copy(&helper, macos.join(APPLE_AI)).expect("copy the Apple AI helper");
+        run(Command::new("codesign").args(["--force", "--sign", "-"]).arg(macos.join(APPLE_AI)), "codesign");
+    } else {
+        eprintln!("bundle-app: no {APPLE_AI} (needs macOS 26's SDK); the app will offer Claude and Ollama only");
+    }
     let assets = root.join("crates/os-app/assets");
     let car = assets.join(format!("{}.car", id.icon));
     std::fs::write(contents.join("Info.plist"), info_plist(&id, car.exists())).expect("Info.plist");

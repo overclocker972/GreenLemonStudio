@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! The AI assistant's form (GreenLemonStudio), opened with Cmd+I: a prompt, a mode, a provider (Claude by default,
-//! Ollama for a local model), a preview of what came back, and its insertion into a new pattern as one undo step.
+//! The AI assistant's form (GreenLemonStudio), opened with Cmd+I: a prompt, a mode, a provider (Apple's on-device
+//! model by default on a Mac, Claude with an API key, or Ollama for a local model), a preview of what came back, and its insertion into a new pattern as one undo step.
 //!
 //! The provider runs on a thread of its own (never the UI's, never the audio's); its answer comes back through a
 //! channel that `App::ai_tick` polls, and lands in the form if it is still open. The Claude key is kept in the macOS
@@ -32,7 +32,8 @@ const PREF_URL: &str = "ai.ollama_url";
 const PREF_MODE: &str = "ai.mode";
 const PREF_BARS: &str = "ai.bars";
 
-/// Focus: the prompt, the model, then the key (Claude) or the server's address (Ollama).
+/// Focus: the prompt, the model, then the key (Claude) or the server's address (Ollama). Apple's model has only the
+/// prompt.
 pub const F_PROMPT: u8 = 0;
 pub const F_MODEL: u8 = 1;
 pub const F_THIRD: u8 = 2;
@@ -45,15 +46,17 @@ pub const SEG_PRESET: u8 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
+    Apple,
     Claude,
     Ollama,
 }
 
 impl Provider {
-    pub const ALL: [Provider; 2] = [Provider::Claude, Provider::Ollama];
+    pub const ALL: [Provider; 3] = [Provider::Apple, Provider::Claude, Provider::Ollama];
 
     pub fn label(self) -> &'static str {
         match self {
+            Provider::Apple => "Apple (local)",
             Provider::Claude => "Claude (API)",
             Provider::Ollama => "Ollama (local)",
         }
@@ -61,9 +64,36 @@ impl Provider {
 
     fn id(self) -> &'static str {
         match self {
+            Provider::Apple => "apple",
             Provider::Claude => "claude",
             Provider::Ollama => "ollama",
         }
+    }
+
+    /// The provider a new form starts on: the one last used, except Claude without a key; otherwise Apple's model
+    /// on a Mac (free, offline, no key), Claude elsewhere.
+    fn initial(pref: Option<&str>, key_stored: bool) -> Provider {
+        match pref {
+            Some("ollama") => Provider::Ollama,
+            Some("claude") if key_stored => Provider::Claude,
+            Some("claude") | Some("apple") | None if cfg!(target_os = "macos") => Provider::Apple,
+            Some("apple") => Provider::Apple,
+            _ => Provider::Claude,
+        }
+    }
+
+    /// The model the form shows for this provider (Apple's is fixed).
+    fn model(self) -> String {
+        match self {
+            Provider::Apple => String::new(),
+            Provider::Claude => crate::prefs::text(PREF_MODEL).unwrap_or_else(|| os_ai::claude::DEFAULT_MODEL.into()),
+            Provider::Ollama => crate::prefs::text(PREF_OLLAMA_MODEL).unwrap_or_else(|| os_ai::ollama::DEFAULT_MODEL.into()),
+        }
+    }
+
+    /// How many fields the form has with this provider (Tab cycles through them).
+    pub fn fields(self) -> u8 {
+        if self == Provider::Apple { 1 } else { 3 }
     }
 }
 
@@ -94,11 +124,9 @@ fn field(s: &str) -> Field {
 
 impl AiForm {
     fn new() -> AiForm {
-        let provider = if crate::prefs::text(PREF_PROVIDER).as_deref() == Some("ollama") { Provider::Ollama } else { Provider::Claude };
-        let model = match provider {
-            Provider::Claude => crate::prefs::text(PREF_MODEL).unwrap_or_else(|| os_ai::claude::DEFAULT_MODEL.into()),
-            Provider::Ollama => crate::prefs::text(PREF_OLLAMA_MODEL).unwrap_or_else(|| os_ai::ollama::DEFAULT_MODEL.into()),
-        };
+        let stored = os_ai::keychain::stored();
+        let provider = Provider::initial(crate::prefs::text(PREF_PROVIDER).as_deref(), stored);
+        let model = provider.model();
         let mode = crate::prefs::text(PREF_MODE).and_then(|m| Mode::ALL.iter().copied().find(|x| format!("{x:?}") == m)).unwrap_or(Mode::Beat);
         let bars = crate::prefs::text(PREF_BARS).and_then(|b| b.parse().ok()).filter(|b| BARS.contains(b)).unwrap_or(4);
         AiForm {
@@ -107,7 +135,7 @@ impl AiForm {
             provider,
             model: field(&model),
             key: Field::default(),
-            stored: os_ai::keychain::stored(),
+            stored,
             url: field(&crate::prefs::text(PREF_URL).unwrap_or_else(|| os_ai::ollama::DEFAULT_URL.into())),
             bars,
             focus: F_PROMPT,
@@ -120,6 +148,7 @@ impl AiForm {
     /// The field focus `k` names.
     pub fn field_mut(&mut self, k: u8) -> &mut Field {
         match (k, self.provider) {
+            (_, Provider::Apple) => &mut self.prompt,
             (F_MODEL, _) => &mut self.model,
             (F_THIRD, Provider::Claude) => &mut self.key,
             (F_THIRD, Provider::Ollama) => &mut self.url,
@@ -132,11 +161,10 @@ impl AiForm {
             return;
         }
         self.provider = p;
-        let model = match p {
-            Provider::Claude => crate::prefs::text(PREF_MODEL).unwrap_or_else(|| os_ai::claude::DEFAULT_MODEL.into()),
-            Provider::Ollama => crate::prefs::text(PREF_OLLAMA_MODEL).unwrap_or_else(|| os_ai::ollama::DEFAULT_MODEL.into()),
-        };
-        self.model.set(&model);
+        self.model.set(&p.model());
+        if self.focus >= p.fields() {
+            self.focus = F_PROMPT;
+        }
     }
 
     /// What Main does now: generate, or insert what came back.
@@ -213,7 +241,7 @@ impl App {
     pub fn ai_form_click(&mut self, h: FHit) -> Option<Reply> {
         let f = top(self)?;
         match h {
-            FHit::Field(k) => f.focus = k.min(F_THIRD),
+            FHit::Field(k) => f.focus = k.min(f.provider.fields() - 1),
             FHit::Seg(SEG_MODE, i) if !f.busy => {
                 if let Some(&m) = Mode::ALL.get(usize::from(i)) {
                     f.mode = m;
@@ -264,7 +292,7 @@ impl App {
             Key::Named(NamedKey::Escape) => return Some(Reply::Button(Answer::Cancel)),
             Key::Named(NamedKey::Enter) => return self.ai_form_click(FHit::Main),
             Key::Named(NamedKey::Tab) => {
-                f.focus = (f.focus + 1) % 3;
+                f.focus = (f.focus + 1) % f.provider.fields();
                 let k = f.focus;
                 f.field_mut(k).select_all();
             }
@@ -294,7 +322,11 @@ impl App {
     /// Starts a generation for form `f` (a copy of the open one), on a thread of its own.
     fn ai_start(&mut self, f: &AiForm) {
         crate::prefs::set_text(PREF_PROVIDER, f.provider.id());
-        crate::prefs::set_text(if f.provider == Provider::Claude { PREF_MODEL } else { PREF_OLLAMA_MODEL }, f.model.text.trim());
+        match f.provider {
+            Provider::Apple => {}
+            Provider::Claude => crate::prefs::set_text(PREF_MODEL, f.model.text.trim()),
+            Provider::Ollama => crate::prefs::set_text(PREF_OLLAMA_MODEL, f.model.text.trim()),
+        }
         crate::prefs::set_text(PREF_MODE, &format!("{:?}", f.mode));
         crate::prefs::set_text(PREF_BARS, &f.bars.to_string());
         if f.provider == Provider::Ollama {
@@ -326,6 +358,7 @@ impl App {
         let (tx, rx) = mpsc::channel();
         let spawned = std::thread::Builder::new().name("glstudio-ai".into()).spawn(move || {
             let p: Result<Box<dyn MusicAiProvider>, String> = match provider {
+                Provider::Apple => Ok(Box::new(os_ai::apple::AppleProvider::new())),
                 Provider::Claude => os_ai::keychain::load()
                     .map(|key| Box::new(os_ai::claude::ClaudeProvider::new(&model, key)) as Box<dyn MusicAiProvider>)
                     .ok_or_else(|| "Aucune clé API Anthropic dans le Trousseau.".to_string()),
@@ -529,5 +562,21 @@ mod tests {
         assert_eq!(f.field_mut(F_THIRD).text, "u");
         assert_eq!(f.field_mut(F_PROMPT).text, "trap");
         assert_eq!(f.main_label(), "Générer");
+        // Apple's model has only the prompt: switching to it brings the focus back there.
+        f.focus = F_THIRD;
+        f.set_provider(Provider::Apple);
+        assert_eq!(f.focus, F_PROMPT);
+        assert_eq!(f.field_mut(F_THIRD).text, "trap");
+        assert_eq!(f.provider.fields(), 1);
+    }
+
+    #[test]
+    fn apple_is_the_default_unless_another_provider_can_run() {
+        assert_eq!(Provider::initial(Some("ollama"), false), Provider::Ollama);
+        assert_eq!(Provider::initial(Some("claude"), true), Provider::Claude);
+        assert_eq!(Provider::initial(Some("apple"), true), Provider::Apple);
+        let fallback = if cfg!(target_os = "macos") { Provider::Apple } else { Provider::Claude };
+        assert_eq!(Provider::initial(None, false), fallback);
+        assert_eq!(Provider::initial(Some("claude"), false), fallback);
     }
 }

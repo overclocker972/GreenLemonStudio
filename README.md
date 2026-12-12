@@ -24,9 +24,10 @@ moteur audio, les instruments, les effets, la playlist et le mixer viennent de L
 
 - **Assistant IA musical** (Cmd+I). Il génère une batterie, une mélodie, des accords, une basse/808 ou un beat complet,
   et propose Variation, Continuer, Harmoniser et Humaniser sur le pattern courant. Le résultat s'affiche en aperçu
-  avant d'être inséré dans un nouveau pattern, et Cmd+Z annule l'insertion d'un coup. Deux fournisseurs : Claude (par
-  défaut) ou Ollama, en local. La clé API est rangée dans le trousseau macOS (ou lue dans `ANTHROPIC_API_KEY`) et
-  n'est jamais écrite dans un fichier. Les requêtes passent par un thread à part : l'audio ne bloque jamais.
+  avant d'être inséré dans un nouveau pattern, et Cmd+Z annule l'insertion d'un coup. Par défaut, il utilise
+  **Apple Intelligence**, le modèle intégré au Mac : gratuit, hors ligne, sans clé ni installation. Claude (en ligne,
+  clé API) et Ollama (local) restent au choix. La clé API est rangée dans le trousseau macOS (ou lue dans
+  `ANTHROPIC_API_KEY`) et n'est jamais écrite dans un fichier. Les requêtes passent par un thread à part : l'audio ne bloque jamais.
 - **Liquid Glass.** Les fenêtres flottantes sont légèrement translucides, avec un reflet discret. L'option se trouve
   dans les réglages et respecte « Réduire la transparence » de macOS.
 - **Fonds d'écran animés importés.** Une vidéo (MP4, MOV, WebM, MKV…) ou un GIF joue en boucle derrière les fenêtres,
@@ -53,6 +54,9 @@ GreenLemonStudio dans Applications. L'application n'est pas signée. Au premier 
 ### Utiliser l'assistant IA
 
 1. **Choisir un fournisseur** (une seule fois).
+   - **Apple (local)**, le choix par défaut : rien à installer, rien à payer, tout reste sur le Mac. Il faut
+     macOS 26 ou plus récent, un Mac Apple silicon et Apple Intelligence activée dans **Réglages Système ▸ Apple
+     Intelligence et Siri**. Le premier usage peut attendre que le Mac ait fini de télécharger le modèle.
    - **Claude** (en ligne, payant à l'usage) : créez une clé API sur
      [console.anthropic.com](https://console.anthropic.com/), puis collez-la dans le champ **Clé API** de
      l'assistant. Elle est rangée dans le Trousseau macOS ; **Oublier la clé** l'efface.
@@ -69,6 +73,8 @@ GreenLemonStudio dans Applications. L'application n'est pas signée. Au premier 
    nouveau pattern ; **Effacer** le jette pour réessayer ; **Échap** ferme.
 6. Le résultat ne vous plaît pas après l'insertion ? **Cmd+Z** l'annule d'un coup.
 
+Le modèle d'Apple est petit : il donne de bonnes idées pour 1 à 4 mesures, et lit peu de notes à la fois
+(Variation, Continuer et Harmoniser demandent un pattern court). Humaniser ne fait appel à aucun modèle.
 Avec Claude, **Opus** donne les meilleurs résultats, **Haiku** répond le plus vite. Avec Ollama, un modèle plus
 gros (par exemple `llama3.1:70b`) écrit de meilleures idées, mais demande beaucoup de mémoire.
 
@@ -114,8 +120,9 @@ The audio engine, instruments, effects, playlist and mixer all come from Lemon S
 
 - **A music AI assistant** (Cmd+I). It generates drums, a melody, chords, a bass/808 line or a full beat. It can also
   make a variation of the current pattern, continue, harmonize or humanize it. You preview the result before it goes
-  into a new pattern, and Cmd+Z undoes the insert in one step. It works with Claude (the default) or a local Ollama.
-  The API key lives in the macOS Keychain (or in `ANTHROPIC_API_KEY`) and is never written to a file. Requests run on
+  into a new pattern, and Cmd+Z undoes the insert in one step. By default it uses **Apple Intelligence**, the model
+  built into the Mac: free, offline, no key, nothing to install. Claude (online, API key) and a local Ollama are
+  also available. The API key lives in the macOS Keychain (or in `ANTHROPIC_API_KEY`) and is never written to a file. Requests run on
   their own thread, so audio never blocks.
 - **Liquid Glass.** Floating windows are slightly translucent, with a subtle sheen. You can turn it off in the
   settings, and it follows macOS "Reduce transparency".
@@ -142,6 +149,9 @@ Settings → Privacy & Security.
 ### Using the AI assistant
 
 1. **Pick a provider** (once).
+   - **Apple (local)**, the default: nothing to install, nothing to pay, nothing leaves your Mac. It needs macOS 26
+     or later, an Apple silicon Mac and Apple Intelligence turned on in **System Settings ▸ Apple Intelligence &
+     Siri**. The first use may wait until the Mac has finished downloading the model.
    - **Claude** (online, pay per use): create an API key at [console.anthropic.com](https://console.anthropic.com/)
      and paste it into the assistant's **Clé API** field. It is stored in the macOS Keychain; **Oublier la clé**
      removes it.
@@ -159,6 +169,8 @@ Settings → Privacy & Security.
    **Effacer** (clear) drops it so you can try again; **Esc** closes.
 6. Changed your mind after inserting? **Cmd+Z** undoes it in one step.
 
+Apple's model is small: it has good ideas for 1 to 4 bars and reads few notes at a time (Variation, Continuer and
+Harmoniser need a short pattern). Humaniser uses no model at all.
 With Claude, **Opus** gives the best results and **Haiku** is the fastest. With Ollama, a bigger model (such as
 `llama3.1:70b`) writes better ideas but needs a lot of memory.
 

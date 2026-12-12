@@ -1,6 +1,6 @@
 [package]
 name = "os-ai"
-description = "GreenLemonStudio's music assistant: symbolic MIDI (strict JSON) from Claude or a local Ollama model"
+description = "GreenLemonStudio's music assistant: symbolic MIDI (strict JSON) from Apple Intelligence, Claude or a local Ollama model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

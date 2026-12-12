@@ -140,3 +140,15 @@
 - Dépôt passé en **public** avec l'accord de l'utilisateur.
 - Supprimés avec son accord : `.freebuff/` et `~/Library/Application Support/Lemon Studio` (réglages déjà
   copiés à l'identique dans `GreenLemonStudio`). `GLStudio-sauvegarde` n'a pas été touché.
+
+## IA d'Apple (11/12/2026)
+- Nouveau fournisseur `os_ai::apple::AppleProvider` : le modèle d'Apple Intelligence (FoundationModels, macOS 26,
+  Apple silicon) via un petit programme Swift, `crates/os-ai/swift/glstudio-apple-ai.swift`, compilé par
+  `crates/os-ai/build.rs` (simple avertissement s'il ne peut pas l'être). JSON sur stdin/stdout, délai max 240 s,
+  messages d'erreur en français (modèle absent, Apple Intelligence désactivée, pattern trop long).
+- Le modèle (fenêtre d'environ 4096 jetons) écrit une esquisse (accords, motif, rythme) que le code développe en
+  notes ; Variation, Continuer et Harmoniser reçoivent directement les notes (pattern court).
+- Assistant (Cmd+I) : **Apple (local)** est le choix par défaut sur Mac, sauf si Ollama, ou Claude avec une clé
+  enregistrée, a servi la dernière fois. Pas de champ modèle ni clé pour Apple.
+- `bundle-app` copie et signe le programme d'aide dans `Contents/MacOS`.
+- Test réel (`cargo test -p os-ai -- --ignored live_apple`) réussi sur ce Mac : 10 à 20 s par génération.

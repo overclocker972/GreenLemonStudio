@@ -3,6 +3,14 @@
 All notable changes to GreenLemonStudio. Versions follow [Semantic Versioning](https://semver.org/).
 Toutes les modifications notables de GreenLemonStudio (le français suit l'anglais).
 
+## [1.0.2] - 2026-12-11
+
+### Added
+- **Apple Intelligence** in the AI assistant: Apple's on-device model (FoundationModels) is now the default provider
+  on the Mac. Free, offline, no API key. Needs macOS 26 or later on Apple silicon with Apple Intelligence turned on.
+  A small Swift helper (`glstudio-apple-ai`, built by `os-ai`'s build script and shipped inside the app) runs the
+  model; the app talks to it on a separate thread. Claude and Ollama are still available.
+
 ## [1.0.1] - 2026-12-11
 
 ### Added
@@ -54,6 +62,14 @@ ItsAlphaNeon and contributors (GPL-3.0-or-later). Built for macOS on Apple silic
 - Zero compiler and clippy warnings.
 
 ---
+
+## [1.0.2] - 11/12/2026 (français)
+
+### Ajouté
+- **Apple Intelligence** dans l'assistant IA : le modèle intégré au Mac (FoundationModels) devient le fournisseur
+  par défaut. Gratuit, hors ligne, sans clé API. Demande macOS 26 ou plus récent, Apple silicon et Apple
+  Intelligence activée. Un petit programme Swift (`glstudio-apple-ai`, compilé par le script de build d'`os-ai` et
+  livré dans l'app) fait tourner le modèle, sur un thread à part. Claude et Ollama restent disponibles.
 
 ## [1.0.1] - 11/12/2026 (français)
 

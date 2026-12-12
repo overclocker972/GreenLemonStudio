@@ -5,8 +5,9 @@
 
 //! The music assistant (GreenLemonStudio). A language model writes *symbolic* MIDI, never audio: a JSON document of
 //! tracks (a role such as kick or chords, and notes in 16th-note steps) that the app previews and then inserts into a
-//! new pattern. Every provider sits behind [`MusicAiProvider`]; [`claude::ClaudeProvider`] (the default, the key in
-//! the macOS Keychain: [`keychain`]) and [`ollama::OllamaProvider`] (a local model) are the two built in.
+//! new pattern. Every provider sits behind [`MusicAiProvider`]; three are built in: [`apple::AppleProvider`] (Apple's
+//! on-device model, free and offline, macOS 26 or later), [`claude::ClaudeProvider`] (the key in the macOS Keychain:
+//! [`keychain`]) and [`ollama::OllamaProvider`] (a local model).
 //!
 //! A call blocks for seconds to minutes: the app makes it on a thread of its own, never on the UI or audio thread.
 //! Whatever comes back is checked and clamped by [`parse`] (keys 0-127, velocities 1-127, notes inside the bars asked
@@ -15,6 +16,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub mod apple;
 pub mod claude;
 pub mod keychain;
 mod net;

@@ -4,7 +4,7 @@
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
 //! The AI assistant's form (GreenLemonStudio, `crate::ai_ui::AiForm`), painted in the dialogs' frame: the prompt, the
-//! mode, the length, the provider with its model and key (or server), the last error, a mini piano roll of what came
+//! mode, the length, the provider with its model and key (or server; Apple's model needs neither), the last error, a mini piano roll of what came
 //! back, then Effacer and Générer / Insérer.
 
 use os_ai::{Generated, Mode, Role};
@@ -78,8 +78,30 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &AiForm) {
     label(ui, x0, text_y(y), "Fournisseur", true);
     let labels: Vec<&str> = Provider::ALL.iter().map(|p| p.label()).collect();
     let chosen = Provider::ALL.iter().position(|p| *p == f.provider).map(|p| p as u8);
-    segs(ui, Rect::new(cx, y, 300.0, 22.0), ai::SEG_PROVIDER, 0, &labels, chosen, f.busy, "Claude (en ligne, clé API) ou un modèle local servi par Ollama");
+    segs(ui, Rect::new(cx, y, 420.0, 22.0), ai::SEG_PROVIDER, 0, &labels, chosen, f.busy, "Apple Intelligence (sur le Mac, gratuit), Claude (en ligne, clé API) ou un modèle servi par Ollama");
     y += ROW;
+
+    if f.provider == Provider::Apple {
+        // Nothing to set: two lines on what it is instead of the model and key rows.
+        label(ui, x0, text_y(y), "Modèle", true);
+        ui.c.text_clip(font, cx, text_y(y), right - cx, t.text_dim, "Le modèle d'Apple Intelligence, sur ce Mac : gratuit, hors ligne, sans clé.");
+        y += ROW;
+        ui.c.text_clip(font, cx, text_y(y), right - cx, t.text_faint, "macOS 26 ou plus récent, Apple silicon, Apple Intelligence activée dans les Réglages.");
+        y += ROW;
+    } else {
+        model_and_key(ui, f, x0, cx, right, y);
+        y += 2.0 * ROW;
+    }
+
+    after_settings(ui, r, f, x0, right, y);
+}
+
+/// The model row (Claude's three presets beside its field), then the key (Claude) or the server (Ollama), from `y`.
+fn model_and_key(ui: &mut Ui, f: &AiForm, x0: f32, cx: f32, right: f32, mut y: f32) {
+    let t = ui.t;
+    let font = Font::new(13);
+    let lh = ui.c.line_height(font);
+    let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
 
     // The model: Claude's three presets beside its field.
     label(ui, x0, text_y(y), "Modèle", true);
@@ -114,8 +136,16 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &AiForm) {
             let b = Rect::new(cx, y - 1.0, right - cx, 24.0);
             field(ui, b, &f.url, f.focus == ai::F_THIRD, DHit::Form(FHit::Field(ai::F_THIRD)), "L'adresse d'Ollama (http://localhost:11434 par défaut)");
         }
+        Provider::Apple => {}
     }
-    y += ROW;
+}
+
+/// The last error, the preview and the buttons, from `y`.
+fn after_settings(ui: &mut Ui, r: Rect, f: &AiForm, x0: f32, right: f32, mut y: f32) {
+    let t = ui.t;
+    let font = Font::new(13);
+    let lh = ui.c.line_height(font);
+    let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
 
     // The last error, or what the mode does.
     let (ink, line) = match &f.error {
