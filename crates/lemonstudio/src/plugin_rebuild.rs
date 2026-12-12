@@ -17,16 +17,17 @@ const SKIP: &str = "OPENSTUDIO_NO_PLUGIN_BUILD";
 /// Runs `bundle-plugins --install` when this release build was started by `cargo run` in the checkout it was built
 /// from. A failed build is reported and Lemon Studio starts anyway, with the plugins installed before.
 pub fn run() {
-    let manifest = env!("CARGO_MANIFEST_DIR");
-    // Cargo gives the programs it runs their package's variables; started any other way, the program has none.
-    let from_cargo = std::env::var_os("CARGO_MANIFEST_DIR").is_some_and(|d| d == manifest);
-    if cfg!(debug_assertions) || !from_cargo || std::env::var_os(SKIP).is_some_and(|v| v == "1") {
+    // Cargo gives the programs it runs their package's variables; started any other way, the program has none. The
+    // checkout is read at run time, not built in, so a bundled program carries no path of the machine that built it.
+    let from_cargo = std::env::var_os("CARGO_PKG_NAME").is_some_and(|n| n == env!("CARGO_PKG_NAME"));
+    let Some(manifest) = std::env::var_os("CARGO_MANIFEST_DIR").filter(|_| from_cargo) else { return };
+    if cfg!(debug_assertions) || std::env::var_os(SKIP).is_some_and(|v| v == "1") {
         return;
     }
     eprintln!("Rebuilding GreenLemonStudio's plugins ({SKIP}=1 skips this)");
     let ok = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["run", "--release", "-p", "bundle-plugins", "--", "--install"])
-        .current_dir(Path::new(manifest).join("../.."))
+        .current_dir(Path::new(&manifest).join("../.."))
         .status()
         .is_ok_and(|s| s.success());
     if !ok {

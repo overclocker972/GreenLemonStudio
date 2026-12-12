@@ -17,6 +17,9 @@
 //! it is `GreenLemonStudio Nightly.app`, an app of its own beside GreenLemonStudio, with the night icon
 //! `assets/glstudio-nightly.icns`.
 //!
+//! Paths under the builder's home folder (Cargo's registry and git checkouts, which Rust writes into the program for
+//! panic messages) are written as `~`, so the bundle does not carry the builder's user name.
+//!
 //! The macOS counterpart of Linux's desktop entry (`crates/os-app/assets/lemonstudio.desktop`).
 
 use std::path::PathBuf;
@@ -54,6 +57,7 @@ fn main() {
         .args(["build", "--release", "--bin", EXE, "-p", "lemonstudio"])
         .current_dir(&root)
         .env("CARGO_TARGET_DIR", &target)
+        .env("CARGO_ENCODED_RUSTFLAGS", rustflags())
         .status()
         .expect("cargo")
         .success();
@@ -90,6 +94,21 @@ fn main() {
         run(Command::new("ditto").arg(&app).arg(&to), "ditto");
         println!("installed to {}", to.display());
     }
+}
+
+/// The caller's Rust flags (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`), plus one that writes the home folder as `~`.
+fn rustflags() -> String {
+    let mut flags: Vec<String> = match std::env::var("CARGO_ENCODED_RUSTFLAGS") {
+        Ok(f) if !f.is_empty() => f.split('\x1f').map(String::from).collect(),
+        _ => std::env::var("RUSTFLAGS").unwrap_or_default().split_whitespace().map(String::from).collect(),
+    };
+    if let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty()) {
+        let remap = format!("--remap-path-prefix={}=~", home.to_string_lossy());
+        if !flags.contains(&remap) {
+            flags.push(remap);
+        }
+    }
+    flags.join("\x1f")
 }
 
 fn run(cmd: &mut Command, what: &str) {
