@@ -196,6 +196,10 @@ fn sketch_instructions(parts: &[&str]) -> String {
              the scale.\n",
         );
     }
+    s.push_str(
+        "- Keep the progression and the melody in one key; let the bass follow the chord roots and the melody land \
+         on chord tones on strong beats.\n",
+    );
     s.push_str("- Fill every field; nothing but the sketch.");
     s
 }

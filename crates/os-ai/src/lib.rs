@@ -62,14 +62,14 @@ impl Mode {
 
     fn brief(self) -> &'static str {
         match self {
-            Mode::Drums => "Write a drum pattern. Use only the roles kick, snare, hat, clap and perc.",
-            Mode::Melody => "Write a melody. Use one track with the role melody (or lead for a sharper, brighter line).",
-            Mode::Chords => "Write a chord progression. Use one track with the role chords; stack the chord tones as notes that start together.",
-            Mode::Bass => "Write a bass line. Use one track with the role bass, or 808 for a long, gliding trap-style sub bass.",
-            Mode::Beat => "Write a complete beat: drums (kick, snare or clap, hat, optionally perc), a bass or 808, chords and a melody, all in the same key.",
-            Mode::Variation => "Write a variation of the context pattern: keep its roles, key and feel, change rhythm and notes enough to be fresh but recognisable.",
-            Mode::Continue => "Write what comes next after the context pattern: the following bars, same roles, key and style, moving the idea forward.",
-            Mode::Harmonize => "Harmonise the context pattern: return the context tracks unchanged plus new tracks (chords, or a second melody line with the role lead) that fit them.",
+            Mode::Drums => "Write a drum pattern. Use only the roles kick, snare, hat, clap and perc. Keep every drum at key 60 with length 1; put the kick on beats 1 and 3 (or syncopate for trap), the snare or clap on beats 2 and 4, hats on 8th or 16th notes, and velocities between 80 and 120 with accents on the strong beats.",
+            Mode::Melody => "Write a melody. Use one track with the role melody (or lead for a sharper, brighter line). Keep all notes in one key, mostly stepwise motion with a few leaps, phrase endings on chord tones (1, 3 or 5), varied durations, and velocities between 70 and 100; leave some rests so it breathes.",
+            Mode::Chords => "Write a chord progression. Use one track with the role chords; stack the chord tones as notes that start together (length 4 to 16 steps), one chord per bar or every two bars, all in the same key, with velocities between 60 and 85.",
+            Mode::Bass => "Write a bass line. Use one track with the role bass, or 808 for a long, gliding trap-style sub bass. Stay low (keys 28-48), follow the chord roots, lock to the kick, with velocities between 85 and 110.",
+            Mode::Beat => "Write a complete beat: drums (kick, snare or clap, hat, optionally perc), a bass or 808, chords and a melody, all in the same key, with the parts locking together (bass to kick, melody to chords).",
+            Mode::Variation => "Write a variation of the context pattern: keep its roles, key and feel, change rhythm and notes enough to be fresh but recognisable. Keep the same length and tempo.",
+            Mode::Continue => "Write what comes next after the context pattern: the following bars, same roles, key and style, moving the idea forward. Keep the same length as asked.",
+            Mode::Harmonize => "Harmonise the context pattern: return the context tracks unchanged plus new tracks (chords, or a second melody line with the role lead) that fit them. Do not alter the existing notes.",
             Mode::Humanize => "Humanise the context pattern: return the same tracks and notes, with small timing offsets (fractions of a step, mostly within ±0.15) and varied velocities, as a human player would. Do not add or remove notes.",
         }
     }
@@ -268,6 +268,12 @@ pub fn system_prompt() -> String {
          - bass and 808 stay low (keys 28-52); chords sit around 48-72; melody and lead around 60-84.\n\
          - Write idiomatic, musical parts for the requested style: real grooves, coherent harmony, one key for all \
          tonal parts, varied velocities.\n\
+         - Musical rules: keep every tonal part in the same key; use scale degrees, not random notes; let the bass \
+         follow the chord roots and lock to the kick; let the melody land on chord tones on strong beats; avoid \
+         parallel octaves and clashing dissonances unless the style asks for them; keep velocities varied (never all \
+         the same) and drums accented on the strong beats.\n\
+         - Before answering, check: every note starts before the end of the pattern, all keys are in range, every \
+         track has at least one note, drum notes are one-shot (key 60, length 1), and the JSON is valid.\n\
          - Answer with the JSON object only.",
         roles.join(", ")
     )
