@@ -23,7 +23,7 @@ use crate::project_forms::{FHit, Form};
 pub const STEP: &str = "AI pattern";
 pub const TITLE: &str = "Assistant IA";
 /// The pattern lengths offered, in bars.
-pub const BARS: [u8; 4] = [1, 2, 4, 8];
+pub const BARS: [u8; 5] = [1, 2, 4, 8, 16];
 
 const PREF_PROVIDER: &str = "ai.provider";
 const PREF_MODEL: &str = "ai.model";
@@ -188,6 +188,8 @@ pub fn masked_field(f: &Field) -> Field {
 #[derive(Default)]
 pub struct AiJob {
     rx: Option<Receiver<Result<Generated, String>>>,
+    /// What the running (or last) request's words asked for: its tempo is applied and its sound loaded on insertion.
+    intent: Option<os_ai::intent::Intent>,
 }
 
 fn top(app: &mut App) -> Option<&mut AiForm> {
@@ -225,6 +227,23 @@ pub fn context(s: &State) -> Vec<Track> {
 fn channel_for(s: &State, role: Role) -> Option<u32> {
     let want = role.channel_name();
     s.session.project.channels.iter().find(|c| c.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(want))).map(|c| c.id.0)
+}
+
+/// The Lemon Trio factory preset a new channel for `role` loads (`timbre`, the sound the request named, for the
+/// melodic parts), so what was generated sounds at once: the app bundles no drum samples, and Trio has drum presets.
+pub fn trio_preset(role: Role, timbre: Option<os_ai::intent::Timbre>) -> &'static str {
+    match role {
+        Role::Kick => "Drums/Kick",
+        Role::Snare => "Drums/Snare",
+        Role::Hat => "Drums/Closed hi-hat",
+        Role::Clap => "Drums/Clap",
+        Role::Perc => "Drums/Log drum",
+        Role::Bass => "Bass/Synth bass",
+        Role::Sub808 => "Bass/Pure bass",
+        Role::Chords => timbre.map_or("Keys and bells/Digital keys", |t| t.trio_preset()),
+        Role::Melody => timbre.map_or("Synths/Smooth synth", |t| t.trio_preset()),
+        Role::Lead => timbre.map_or("Leads/Trance lead", |t| t.trio_preset()),
+    }
 }
 
 /// MIDI velocity (0-127) to the note's (0-128, 100 by default).
@@ -349,11 +368,24 @@ impl App {
         } else if f.provider == Provider::Claude && !f.stored {
             return fail(self, "Entrez une clé API Anthropic (elle sera gardée dans le Trousseau macOS).".into());
         }
-        let context = if f.mode.needs_context() { context(&self.state) } else { Vec::new() };
-        if f.mode.needs_context() && context.is_empty() {
-            return fail(self, format!("« {} » part du pattern courant, qui est vide.", f.mode.label()));
+        // What the words ask for wins over the form: « une mélodie ... à 120 BPM sur 8 mesures » sets the mode, the
+        // tempo and the length, and the form shows the mode and length used.
+        let prompt = f.prompt.text.trim().to_string();
+        let wants = os_ai::intent::read(&prompt);
+        let mode = wants.mode.unwrap_or(f.mode);
+        let bars = wants.bars.map_or(f.bars, |b| b.clamp(1, os_ai::MAX_BARS));
+        let tempo = wants.tempo.unwrap_or(self.state.tempo() as f32);
+        if let Some(t) = top(self) {
+            t.mode = mode;
+            if BARS.contains(&bars) {
+                t.bars = bars;
+            }
         }
-        let req = Request { mode: f.mode, prompt: f.prompt.text.trim().to_string(), bars: f.bars, tempo: self.state.tempo() as f32, context };
+        let context = if mode.needs_context() { context(&self.state) } else { Vec::new() };
+        if mode.needs_context() && context.is_empty() {
+            return fail(self, format!("« {} » part du pattern courant, qui est vide.", mode.label()));
+        }
+        let req = Request { mode, prompt, bars, tempo, context };
         let (provider, model, url) = (f.provider, f.model.text.trim().to_string(), f.url.text.trim().to_string());
         let (tx, rx) = mpsc::channel();
         let spawned = std::thread::Builder::new().name("glstudio-ai".into()).spawn(move || {
@@ -371,6 +403,7 @@ impl App {
             return fail(self, e.to_string());
         }
         self.ai.rx = Some(rx);
+        self.ai.intent = Some(wants);
         if let Some(t) = top(self) {
             t.busy = true;
             t.error = None;
@@ -399,9 +432,10 @@ impl App {
     }
 
     /// `g` into the first empty pattern, each role's notes on the channel named after it (made when missing: a Lemon
-    /// Trio for the tonal parts, an empty Lemon Sampler for the drums): one undo step.
+    /// Trio that loads the role's factory preset, [`trio_preset`]), at the tempo the request named: one undo step.
     fn ai_insert(&mut self, g: &Generated) {
         use crate::control::command::{Command, NoteIn};
+        let wants = self.ai.intent.take().unwrap_or_default();
         let s = &mut self.state;
         crate::mixer::track_ids(s);
         crate::control_ui::settle_ids(s);
@@ -422,7 +456,7 @@ impl App {
             .filter(|r| channel_for(s, **r).is_none())
             .map(|r| Command::AddChannel {
                 name: Some(r.channel_name().into()),
-                plugin: Some(if r.is_drum() { crate::plugins::LEMON_SAMPLER } else { crate::osc3::LEMON_TRIO }.into()),
+                plugin: Some(crate::osc3::LEMON_TRIO.into()),
                 sample: None,
                 track: None,
                 kind: None,
@@ -433,7 +467,11 @@ impl App {
                 state: None,
             })
             .collect();
-        let drums_added = roles.iter().any(|r| r.is_drum() && channel_for(s, *r).is_none());
+        let made: Vec<Role> = roles.iter().copied().filter(|r| channel_for(s, *r).is_none()).collect();
+        let tempo = wants.tempo.map(|t| t.clamp(10.0, 522.0)).filter(|t| (*t - s.tempo() as f32).abs() > 0.01);
+        if let Some(bpm) = tempo {
+            first.push(Command::SetTempo { bpm: f64::from(bpm) });
+        }
         first.push(Command::AddPattern { name: Some(g.name.clone()), color: None, number: Some(n) });
         let then = |s: &State, _: &[serde_json::Value]| {
             let Some(pat) = s.session.project.pattern(n) else { return Vec::new() };
@@ -470,11 +508,22 @@ impl App {
             s.message = Some(e);
             return self.invalidate();
         }
+        // Each new channel loads its sound once its Trio is hosted (no undo step of its own), keeping its name.
+        let presets = crate::presets::factory(&s.session.settings, crate::osc3::LEMON_TRIO);
+        for r in &made {
+            let want = r.channel_name();
+            let row = s.session.project.channels.iter().position(|c| c.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(want)));
+            let preset = presets.iter().find(|p| p.name == trio_preset(*r, wants.timbre));
+            if let (Some(row), Some(p)) = (row, preset) {
+                s.session.plugins.preset_waits.push((row, p.path.clone(), std::time::Instant::now()));
+                s.session.plugins.preset_keep_names.push(row);
+            }
+        }
         s.set_pattern(n);
         s.session.dirty = true;
         crate::rack::autosize(s);
-        let hint = if drums_added { " — chargez un sample sur les pistes de batterie" } else { "" };
-        s.message = Some(format!("« {} » inséré dans le pattern {n} ({} notes, Cmd+Z pour annuler){hint}", g.name, g.note_count()));
+        let at = tempo.map(|t| format!(", {t:.0} BPM")).unwrap_or_default();
+        s.message = Some(format!("« {} » inséré dans le pattern {n} ({} notes{at}, Cmd+Z pour annuler)", g.name, g.note_count()));
         self.invalidate();
     }
 }
@@ -531,6 +580,62 @@ mod tests {
         assert!(crate::history_ui::undo(&mut app.state).is_some());
         assert_eq!(app.state.session.project.patterns.len(), patterns);
         assert_eq!(app.state.session.project.channels.len(), channels);
+    }
+
+    /// « ... à 120 BPM avec des accords de piano »: the tempo changes in the same undo step, and each new channel is a
+    /// Lemon Trio waiting for its sound (piano keys for the chords, a Trio drum preset for the snare), keeping its name.
+    #[test]
+    fn the_request_sets_the_tempo_and_each_new_channel_its_sound() {
+        let mut app = app();
+        let before = app.state.tempo();
+        let channels = app.state.session.project.channels.len();
+        app.ai.intent = Some(os_ai::intent::read("Crée-moi une mélodie mélancolique à 120 BPM avec des accords de piano"));
+        let note = |start: f32, key: u8| os_ai::Note { start, length: 4.0, key, velocity: 90 };
+        let g = Generated {
+            name: "Mélancolie".into(),
+            tracks: vec![
+                Track { role: Role::Chords, notes: vec![note(0.0, 57), note(0.0, 60), note(0.0, 64)] },
+                Track { role: Role::Melody, notes: vec![note(0.0, 69)] },
+                Track { role: Role::Snare, notes: vec![note(4.0, 38)] },
+            ],
+        };
+        app.state.session.plugins.preset_waits.clear();
+        app.ai_insert(&g);
+        assert!((app.state.tempo() - 120.0).abs() < 0.01, "tempo {}", app.state.tempo());
+        let p = &app.state.session.project;
+        let row = |name: &str| p.channels.iter().position(|c| c.name.as_deref() == Some(name));
+        let made: Vec<usize> = ["Chords", "Melody"].iter().filter_map(|n| row(n)).filter(|r| *r >= channels).collect();
+        assert_eq!(made.len(), 2, "Chords and Melody are new");
+        for r in &made {
+            assert_eq!(p.channels[*r].plugin.as_deref(), Some(crate::osc3::FILE_NAME));
+        }
+        let waits = &app.state.session.plugins.preset_waits;
+        let wait = |r: usize| waits.iter().find(|w| w.0 == r).map(|w| w.1.file_stem().unwrap().to_string_lossy().into_owned());
+        assert_eq!(wait(row("Chords").unwrap()).as_deref(), Some("Digital keys"), "piano");
+        assert_eq!(wait(row("Melody").unwrap()).as_deref(), Some("Digital keys"), "the named sound for the melody too");
+        if let Some(snare) = row("Snare").filter(|r| *r >= channels) {
+            assert_eq!(p.channels[snare].plugin.as_deref(), Some(crate::osc3::FILE_NAME), "drums are Trio presets");
+            assert_eq!(wait(snare).as_deref(), Some("Snare"));
+        }
+        assert!(made.iter().all(|r| app.state.session.plugins.preset_keep_names.contains(r)));
+        assert!(app.state.message.as_deref().is_some_and(|m| m.contains("120 BPM")));
+        assert!(crate::history_ui::undo(&mut app.state).is_some());
+        assert!((app.state.tempo() - before).abs() < 0.01, "one undo step brings the tempo back");
+        assert_eq!(app.state.session.project.channels.len(), channels);
+    }
+
+    #[test]
+    fn trio_presets_exist_for_every_role_and_sound() {
+        use os_ai::intent::Timbre;
+        let names: Vec<String> = crate::presets::factory(&crate::settings_file::store(), crate::osc3::LEMON_TRIO).into_iter().map(|p| p.name).collect();
+        let roles = [Role::Kick, Role::Snare, Role::Hat, Role::Clap, Role::Perc, Role::Bass, Role::Sub808, Role::Chords, Role::Melody, Role::Lead];
+        let timbres = [None, Some(Timbre::Piano), Some(Timbre::Organ), Some(Timbre::Bell), Some(Timbre::Strings), Some(Timbre::Pad), Some(Timbre::Lead), Some(Timbre::Pluck)];
+        for r in roles {
+            for t in timbres {
+                let want = trio_preset(r, t);
+                assert!(names.iter().any(|n| n == want), "{want} is not a Lemon Trio factory preset");
+            }
+        }
     }
 
     #[test]

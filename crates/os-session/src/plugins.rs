@@ -247,6 +247,9 @@ pub struct Plugins {
     pub presets: BTreeMap<usize, PathBuf>,
     /// Presets dropped where a new instance is being made: they load once it is hosted (`presets::pending_tick`).
     pub preset_waits: Vec<(usize, PathBuf, std::time::Instant)>,
+    /// Keys in `preset_waits` whose channel keeps its name when the preset loads (the assistant's "Kick", "Chords"...
+    /// channels, which it finds again by name), whatever "Name channels after their sample or plugin" says.
+    pub preset_keep_names: Vec<usize>,
     /// Plugins (uids) whose file the last scan no longer found: not listed, kept so indices stay valid.
     pub missing: HashSet<String>,
     /// The file and stamp each found plugin was listed from (uid -> path, size, time): an unchanged file keeps its
@@ -1052,6 +1055,7 @@ impl Plugins {
         self.presets.clear();
         self.stash.clear();
         self.preset_waits.clear();
+        self.preset_keep_names.clear();
         // Scaling ▸ belongs to the project's windows: an opened project brings its own (`lemon_state`).
         self.editor_scales.clear();
         self.midi_outs.clear();

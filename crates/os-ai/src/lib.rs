@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 pub mod apple;
 pub mod claude;
+pub mod intent;
 pub mod keychain;
 mod net;
 pub mod ollama;
@@ -202,6 +203,30 @@ pub struct Request {
     pub context: Vec<Track>,
 }
 
+impl Request {
+    /// What the user's words ask for: key, mood, tempo, parts, sound ([`intent::read`]).
+    pub fn wants(&self) -> intent::Intent {
+        intent::read(&self.prompt)
+    }
+
+    /// A melody or a bass line asked for with its chords ("une mélodie avec des accords").
+    pub fn with_chords(&self) -> bool {
+        matches!(self.mode, Mode::Melody | Mode::Bass) && self.wants().with_chords
+    }
+}
+
+/// The hard requirements read from the user's words (a named key, or the scale a mood implies), one line each.
+pub(crate) fn requirements(req: &Request) -> String {
+    let w = req.wants();
+    let mut s = String::new();
+    if let Some(k) = w.key {
+        s.push_str(&format!("Key: {} (required: every tonal part in this key).\n", k.english()));
+    } else if let Some(minor) = w.minor {
+        s.push_str(&format!("Scale: {} (required).\n", if minor { "minor" } else { "major" }));
+    }
+    s
+}
+
 pub const MAX_BARS: u8 = 16;
 /// More notes than this in a track are dropped (a model looping on itself).
 pub const MAX_NOTES_PER_TRACK: usize = 1024;
@@ -289,6 +314,13 @@ pub fn user_prompt(req: &Request) -> String {
         u32::from(bars) * 16,
         req.tempo
     );
+    if req.with_chords() {
+        s.push_str(&format!(
+            "Also add a track with the role chords: the progression the {} follows.\n",
+            if req.mode == Mode::Melody { "melody" } else { "bass" }
+        ));
+    }
+    s.push_str(&requirements(req));
     let words = req.prompt.trim();
     if words.is_empty() {
         s.push_str("Style: your choice, something that sounds good at this tempo.\n");
@@ -383,6 +415,20 @@ mod tests {
 
     fn req(mode: Mode, bars: u8) -> Request {
         Request { mode, prompt: String::new(), bars, tempo: 140.0, context: Vec::new() }
+    }
+
+    #[test]
+    fn the_prompt_carries_the_users_key_and_parts() {
+        let mut r = req(Mode::Melody, 4);
+        r.prompt = "Crée-moi une mélodie mélancolique à 120 BPM avec des accords de piano".into();
+        let p = user_prompt(&r);
+        assert!(p.contains("Scale: minor (required)"), "{p}");
+        assert!(p.contains("role chords"), "{p}");
+        r.prompt = "une basse en fa dièse mineur".into();
+        r.mode = Mode::Bass;
+        let p = user_prompt(&r);
+        assert!(p.contains("Key: F# minor (required"), "{p}");
+        assert!(!p.contains("role chords"), "{p}");
     }
 
     #[test]

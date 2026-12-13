@@ -71,7 +71,7 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &AiForm) {
     let labels: Vec<String> = ai::BARS.iter().map(|b| b.to_string()).collect();
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let chosen = ai::BARS.iter().position(|b| *b == f.bars).map(|p| p as u8);
-    segs(ui, Rect::new(cx, y, 200.0, 22.0), ai::SEG_BARS, 0, &labels, chosen, f.busy, "La longueur du pattern, en mesures");
+    segs(ui, Rect::new(cx, y, 250.0, 22.0), ai::SEG_BARS, 0, &labels, chosen, f.busy, "La longueur du pattern, en mesures");
     y += ROW;
 
     // The provider.
@@ -147,13 +147,16 @@ fn after_settings(ui: &mut Ui, r: Rect, f: &AiForm, x0: f32, right: f32, mut y: 
     let lh = ui.c.line_height(font);
     let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
 
-    // The last error, or what the mode does.
-    let (ink, line) = match &f.error {
-        Some(e) => (t.record, e.as_str()),
-        None if f.mode.needs_context() => (t.text_dim, "Ce mode part des notes du pattern courant."),
-        None => (t.text_dim, "Le résultat s'insère dans un nouveau pattern ; Cmd+Z l'annule."),
+    // The last error, what the words were understood as (read again as they are typed), or what the mode does.
+    let understood = os_ai::intent::read(&f.prompt.text).summary();
+    let line = match &f.error {
+        Some(e) => e.clone(),
+        None if !understood.is_empty() => format!("Compris : {understood}"),
+        None if f.mode.needs_context() => "Ce mode part des notes du pattern courant.".into(),
+        None => "Le résultat s'insère dans un nouveau pattern ; Cmd+Z l'annule.".into(),
     };
-    ui.c.text_clip(font, x0, text_y(y), right - x0, ink, line);
+    let ink = if f.error.is_some() { t.record } else if understood.is_empty() { t.text_dim } else { t.accent };
+    ui.c.text_clip(font, x0, text_y(y), right - x0, ink, &line);
     y += 24.0;
 
     // The preview.

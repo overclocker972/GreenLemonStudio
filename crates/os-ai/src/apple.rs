@@ -154,12 +154,15 @@ fn parts(mode: Mode) -> Vec<&'static str> {
     }
 }
 
-/// The parts kept in the result: the chords asked for as a guide are dropped.
-fn kept(mode: Mode) -> &'static [&'static str] {
-    match mode {
+/// The parts kept in the result: the chords asked for as a guide are dropped, unless the user asked for them too.
+fn kept(req: &Request) -> &'static [&'static str] {
+    let with_chords = req.with_chords();
+    match req.mode {
         Mode::Drums => &["drums"],
         Mode::Chords => &["chords"],
+        Mode::Bass if with_chords => &["chords", "bass"],
         Mode::Bass => &["bass"],
+        Mode::Melody if with_chords => &["chords", "melody"],
         Mode::Melody => &["melody"],
         _ => &["drums", "chords", "bass", "melody"],
     }
@@ -218,6 +221,7 @@ fn sketch_prompt(req: &Request) -> String {
         s.push_str(&format!(": give {bars} chord{}", if bars == 1 { "" } else { "s" }));
     }
     s.push_str(&format!(". Tempo: {:.0} BPM.\n", req.tempo));
+    s.push_str(&crate::requirements(req));
     let words = req.prompt.trim();
     if words.is_empty() {
         s.push_str("Style: your choice, something that sounds good at this tempo.\n");
@@ -305,9 +309,15 @@ fn note(start: i64, length: i64, key: i32, velocity: u8) -> Value {
 /// Turns a sketch into the notes format [`crate::parse`] reads (which then clamps it, as for any model).
 fn expand(sk: &Sketch, req: &Request) -> Value {
     let bars = i64::from(req.bars.clamp(1, MAX_BARS));
-    let pc = tonic_class(sk.tonic.as_deref().unwrap_or("C"));
-    let scale = if sk.scale.as_deref() == Some("major") { &MAJOR } else { &MINOR };
-    let kept = kept(req.mode);
+    // A key or a mood the user named wins over the model's choice (a small model may drift).
+    let wants = req.wants();
+    let pc = match wants.key {
+        Some(k) => i32::from(k.tonic),
+        None => tonic_class(sk.tonic.as_deref().unwrap_or("C")),
+    };
+    let minor = wants.is_minor().unwrap_or(sk.scale.as_deref() != Some("major"));
+    let scale = if minor { &MINOR } else { &MAJOR };
+    let kept = kept(req);
     // The chord of each bar, 0-based; a progression shorter than the pattern repeats, a longer one is cut.
     let chords: Vec<i32> = sk.chords.iter().filter(|d| (1..=7).contains(*d)).map(|d| *d as i32 - 1).collect();
     let chord = |bar: i64| if chords.is_empty() { 0 } else { chords[bar as usize % chords.len()] };
@@ -513,12 +523,42 @@ mod tests {
         let mut sk = sketch();
         sk.tonic = Some("G".into());
         sk.scale = Some("major".into());
-        let r = req(Mode::Chords, 1);
+        let mut r = req(Mode::Chords, 1);
+        r.prompt.clear();
         let g = crate::parse(&expand(&sk, &r).to_string(), &r).unwrap();
         // G major triad, dropped under 60: G B D.
         assert_eq!(keys(&g, Role::Chords), [55, 59, 62]);
         assert_eq!(tonic_class("Eb"), 3);
         assert_eq!(tonic_class("F#"), 6);
+    }
+
+    #[test]
+    fn the_users_key_and_mood_win_over_the_model() {
+        // The model drifts to G major; the user asked for D minor.
+        let mut sk = sketch();
+        sk.tonic = Some("G".into());
+        sk.scale = Some("major".into());
+        let mut r = req(Mode::Chords, 1);
+        r.prompt = "des accords en ré mineur".into();
+        let g = crate::parse(&expand(&sk, &r).to_string(), &r).unwrap();
+        assert_eq!(keys(&g, Role::Chords), [50, 53, 57], "D minor: D F A");
+        // A mood alone sets the scale, the model's tonic stays.
+        r.prompt = "accords mélancoliques".into();
+        let g = crate::parse(&expand(&sk, &r).to_string(), &r).unwrap();
+        assert_eq!(keys(&g, Role::Chords), [55, 58, 62], "G minor: G Bb D");
+        assert!(sketch_prompt(&r).contains("Scale: minor (required)"));
+    }
+
+    #[test]
+    fn a_melody_with_chords_keeps_both() {
+        let mut r = req(Mode::Melody, 2);
+        r.prompt = "Crée-moi une mélodie mélancolique à 120 BPM avec des accords de piano".into();
+        let g = crate::parse(&expand(&sketch(), &r).to_string(), &r).unwrap();
+        let roles: Vec<Role> = g.tracks.iter().map(|t| t.role).collect();
+        assert_eq!(roles, [Role::Chords, Role::Melody]);
+        r.prompt = "une mélodie triste".into();
+        let g = crate::parse(&expand(&sketch(), &r).to_string(), &r).unwrap();
+        assert_eq!(g.tracks.len(), 1, "the guide chords are dropped when not asked for");
     }
 
     #[test]

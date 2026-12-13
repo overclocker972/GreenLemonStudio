@@ -597,6 +597,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A preset waiting for its plugin (the AI assistant's) loads once the plugin is hosted; a channel listed in
+    /// `preset_keep_names` keeps its name, whatever "Name channels after their sample or plugin" says, and the others
+    /// take the preset's.
+    #[test]
+    fn waiting_presets_keep_the_names_asked_for() {
+        use crate::app::App;
+        let dir = tmp("keep-names");
+        let mut app = App::new(None);
+        let mut pl = crate::plugins::Plugins::default();
+        pl.available = crate::plugins::builtin();
+        let index = pl.index_of(crate::plugins::LEMON_SAMPLER).expect("built in");
+        pl.create(0, index).unwrap();
+        pl.create(1, index).unwrap();
+        app.state.session.plugins = pl;
+        let (h, state) = (header(&app, 0).unwrap(), app.state.session.plugins.state(0).unwrap());
+        let p = file_for(&dir, "Deep Bass");
+        save(&p, &h, &state).unwrap();
+        app.state.session.project.get_mut().channels[0].name = Some("Chords".into());
+        app.state.session.project.get_mut().channels[1].name = Some("Other".into());
+        let now = std::time::Instant::now();
+        app.state.session.plugins.preset_waits.extend([(0, p.clone(), now), (1, p, now)]);
+        app.state.session.plugins.preset_keep_names.push(0);
+        pending_tick(&mut app);
+        let name = |app: &App, r: usize| app.state.session.project.channels[r].name.clone().unwrap_or_default();
+        assert_eq!(name(&app, 0), "Chords", "kept");
+        assert_eq!(name(&app, 1), "Deep Bass", "named after the preset (on by default)");
+        assert!(app.state.session.plugins.preset_waits.is_empty());
+        assert!(app.state.session.plugins.preset_keep_names.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A parameter-list preset sets the listed parameters and puts the others back to their defaults; names the
     /// plugin does not have are reported.
     #[test]

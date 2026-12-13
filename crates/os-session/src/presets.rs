@@ -577,12 +577,20 @@ const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 pub fn pending_in(ses: &mut crate::session::Session) {
     for (key, path, at) in std::mem::take(&mut ses.plugins.preset_waits) {
         if ses.plugins.descriptor(key).is_some() {
+            let keep = ses.plugins.preset_keep_names.contains(&key);
+            let name = ses.project.channels.get(key).and_then(|c| c.name.clone());
             if let Some(m) = load_with(ses, key, &path, false) {
                 ses.touched.views.push(crate::session::View::Message(m));
             }
+            if keep && let Some(ch) = ses.project.get_mut().channels.get_mut(key) {
+                ch.name = name;
+            }
+            ses.plugins.preset_keep_names.retain(|&k| k != key);
             ses.touched.repaint = true;
         } else if at.elapsed() < WAIT {
             ses.plugins.preset_waits.push((key, path, at));
+        } else {
+            ses.plugins.preset_keep_names.retain(|&k| k != key);
         }
     }
 }
