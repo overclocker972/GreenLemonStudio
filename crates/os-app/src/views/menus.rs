@@ -109,7 +109,7 @@ pub enum MenuCmd {
     PrepMidiExport,
     /// TOOLS ▸ Chord progression tool...: the progression box (`crate::chord_tool`).
     Chords,
-    /// TOOLS ▸ AI assistant... (GreenLemonStudio, `crate::ai_ui`), also Ctrl/Cmd+I.
+    /// TOOLS ▸ Assistant IA... (GreenLemonStudio, `crate::ai_ui`), also Ctrl/Cmd+I.
     Ai,
     /// TOOLS ▸ Lock all tracks to their clips / Unlock all tracks from their clips (`crate::playlist::Cmd::LockClips`).
     LockClips(bool),
@@ -398,7 +398,7 @@ const OPTIONS: &[Item] = &[
 ];
 
 /// TOOLS ▸ the AI assistant's entry (GreenLemonStudio).
-pub const AI_LABEL: &str = "AI assistant...";
+pub const AI_LABEL: &str = "Assistant IA...";
 
 const TOOLS_A: &[Item] = &[
     it("Browser find...", "Ctrl+F").cmd(MenuCmd::Jump(crate::browser::Jump::Find)),

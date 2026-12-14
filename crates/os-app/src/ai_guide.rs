@@ -153,7 +153,7 @@ fn mac_keys(s: &str) -> String {
     s.replace("Ctrl+", "Cmd+")
 }
 
-/// Where an entry is: « TOOLS ▸ AI assistant... (Cmd+I) ».
+/// Where an entry is: « TOOLS ▸ Assistant IA... (Cmd+I) ».
 pub fn path(menu: usize, label: &str) -> Option<String> {
     let item = find(menu, label)?;
     let title = MENUS[menu].title;
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn paths_show_mac_keys() {
-        assert_eq!(path(TOOLS, menus::AI_LABEL).unwrap(), "TOOLS ▸ AI assistant... (Cmd+I)");
+        assert_eq!(path(TOOLS, menus::AI_LABEL).unwrap(), "TOOLS ▸ Assistant IA... (Cmd+I)");
         assert_eq!(path(FILE, "Save as...").unwrap(), "FILE ▸ Save as... (Shift+Cmd+S)");
         assert_eq!(path(ADD, "Effect").unwrap(), "ADD ▸ Effect ▸");
         assert!(path(FILE, "No such entry").is_none());
@@ -436,7 +436,7 @@ mod tests {
         let f = howto_facts("ajouter un effet");
         assert!(f.starts_with("Mixer et effets : "), "{f}");
         assert!(f.contains("VIEW ▸ Mixer (F9)"));
-        assert!(f.contains("- Assistant IA (TOOLS ▸ AI assistant... (Cmd+I))"));
+        assert!(f.contains("- Assistant IA (TOOLS ▸ Assistant IA... (Cmd+I))"));
     }
 
     fn trio(index: u16, name: &str) -> os_model::Channel {

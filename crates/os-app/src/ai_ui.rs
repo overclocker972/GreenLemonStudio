@@ -676,7 +676,7 @@ mod tests {
         app
     }
 
-    /// TOOLS ▸ AI assistant... opens the same form as Cmd+I.
+    /// TOOLS ▸ Assistant IA... opens the same form as Cmd+I.
     #[test]
     fn the_tools_menu_opens_the_form() {
         use crate::views::menus::{AI_LABEL, TOOLS_MENU, item_at, works};

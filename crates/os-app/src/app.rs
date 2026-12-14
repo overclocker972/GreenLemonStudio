@@ -1701,7 +1701,7 @@ impl App {
                 browser_favs: crate::browser::load_favs(),
                 browser_index: Default::default(),
                 tempo_digits: std::cell::Cell::new([f32::INFINITY; 3]),
-                message: None,
+                message: (!cfg!(test)).then(|| WELCOME.to_string()),
                 monitor: crate::monitor::Monitor::with_cfg(load_monitor_cfg()),
                 cpu: crate::cpu::Cpu::saved(),
                 perf: crate::perf::Perf::default(),
@@ -10340,6 +10340,29 @@ pub fn move_old_settings() {
     {
         let _ = std::fs::rename(&old, &new);
     }
+}
+
+/// GreenLemonStudio's own look on a first launch: the "Green Lemon" theme (lime accent) is kept as `current.flstheme`
+/// in the user folder, unless a theme or a skin is already saved there (one carried over from Lemon Studio stays). A
+/// marker file makes this happen once, so picking "Original" later sticks.
+/// The hint line's first words (GreenLemonStudio): where the assistant lives, in the owner's language.
+pub const WELCOME: &str = "Bienvenue dans GreenLemonStudio ! Cliquez sur le bouton IA (ou Cmd+I) pour composer avec l'assistant.";
+
+pub fn seed_first_launch_look() {
+    if cfg!(test) {
+        return;
+    }
+    let Some(dir) = os_paths::user_dir() else { return };
+    let marker = dir.join("first-launch.txt");
+    if marker.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let saved = ["theme.txt", "current.flstheme", "design.txt"].iter().any(|f| dir.join(f).exists());
+    if !saved && let Some((_, text)) = os_theme::presets::PRESETS.iter().find(|(n, _)| *n == "Green Lemon") {
+        let _ = std::fs::write(dir.join("current.flstheme"), text);
+    }
+    let _ = std::fs::write(marker, "GreenLemonStudio\n");
 }
 
 /// Copies folder `from` into `to` (created), files and subfolders; symbolic links are left out.

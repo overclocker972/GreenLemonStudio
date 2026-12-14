@@ -1829,6 +1829,7 @@ pub fn run() {
         std::process::exit(window_check::run(&args[1..]));
     }
     app::move_old_settings();
+    app::seed_first_launch_look();
     // From here on a panic is kept in the user folder's Logs (`panic_log`).
     panic_log::install();
     // The mixing threads every engine renders on, from here on (spec: audio/multicore.md).
