@@ -952,9 +952,72 @@ fn window_buttons(ui: &mut Ui, c: &Ctx, which: Range<usize>) -> bool {
         let down = ui.down(r, &action);
         super::lit_button(ui, r, icon, if down { super::Look::Hot } else { super::Look::Off }, super::Look::Hot, hov && !down);
     }
+    if which.end == 9 && !ai_button(ui, c) {
+        return false;
+    }
     // FL's news panel (x 1304..1470, with its separator) is left out: it suggested an online service Lemon Studio
     // does not have. A tips panel may take its place (spec: ui/main-window.md §3).
     true
+}
+
+/// Where the AI assistant's button sits, in home coordinates: after the Tools panel's buttons (GreenLemonStudio).
+pub const AI_BUTTON: Rect = Rect::new(1272.0, 50.0, 46.0, 23.0);
+
+/// The AI assistant's button: a green pill with a sparkle that opens TOOLS ▸ AI assistant; while a request runs, a
+/// light sweeps across it (GreenLemonStudio). False when it does not fit.
+fn ai_button(ui: &mut Ui, c: &Ctx) -> bool {
+    use os_theme::Color;
+    let r = c.a.r(AI_BUTTON);
+    if r.right() > c.fit {
+        return false;
+    }
+    let action = Action::MenuItem(menus::TOOLS_MENU, menus::TOOLS_AI);
+    let hint = if c.f.ai_busy {
+        "Assistant IA : il travaille... (Cmd+I pour voir)"
+    } else {
+        "Assistant IA : composer, analyser, poser une question (Cmd+I)"
+    };
+    let hov = ui.hit(r, action.clone(), hint);
+    let down = ui.down(r, &action);
+    let rad = r.h / 2.0;
+    let (top, bottom) = (Color::rgb(0x9be15d), Color::rgb(0x2e9c4a));
+    let (top, bottom) = if down { (top.shade(-0.2), bottom.shade(-0.2)) } else { (top, bottom) };
+    ui.c.fill_rect_gradient(r, top, bottom, rad);
+    if c.f.ai_busy {
+        // A soft band sweeping left to right, once every 1.2 s.
+        static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let t0 = *EPOCH.get_or_init(crate::anim::now);
+        let k = (crate::anim::now().saturating_duration_since(t0).as_secs_f32() / 1.2).fract();
+        let w = r.w * 0.35;
+        let x = r.x - w + (r.w + w) * k;
+        ui.c.push_clip(r);
+        ui.c.fill_polygon(
+            &[(x, r.bottom()), (x + w * 0.4, r.y), (x + w, r.y), (x + w * 0.6, r.bottom())],
+            Color::rgb(0xffffff).with_alpha(110),
+        );
+        ui.c.pop_clip();
+    }
+    ui.c.stroke_rrect(r, rad, 1.0, Color::rgb(0x1d5e2c).with_alpha(200));
+    let ink = Color::rgb(0x0f2a14);
+    let k = r.h / AI_BUTTON.h;
+    sparkle(ui, r.x + 12.0 * k, r.cy(), 5.0 * k, ink);
+    ui.c.text_center(Font::condensed(12, 5), Rect::new(r.x + 17.0 * k, r.y, r.w - 20.0 * k, r.h), ink, "IA");
+    let glow = super::button_glow(ui, r, hov && !down);
+    if glow > 0.0 {
+        let l = ui.c.begin_layer(r.outset(1.0), false);
+        ui.c.fill_rrect(r, rad, Color::rgb(0xffffff).with_alpha(60));
+        ui.c.end_layer(l, glow);
+    }
+    true
+}
+
+/// A four-point star centred on (`x`, `y`), `s` from centre to tip.
+fn sparkle(ui: &mut Ui, x: f32, y: f32, s: f32, c: os_theme::Color) {
+    let i = s * 0.28;
+    ui.c.fill_polygon(
+        &[(x, y - s), (x + i, y - i), (x + s, y), (x + i, y + i), (x, y + s), (x - i, y + i), (x - s, y), (x - i, y - i)],
+        c,
+    );
 }
 
 /// The editor's outline around something that can be dragged.
@@ -1234,6 +1297,22 @@ mod tests {
     /// Toolbars scaling (spec: ui/ui-scaling.md §1), chosen on the settings page: at 200 % on a 100 % window the top band
     /// is twice as tall at once and its controls twice as big; the browser, the workspace and the windows in it keep
     /// their places below the band.
+    /// The toolbar's IA button sits after the Tools panel's buttons and opens the AI assistant (GreenLemonStudio).
+    #[test]
+    fn the_ia_button_opens_the_assistant() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.paint(&mut c, None);
+        let a = Action::MenuItem(crate::views::menus::TOOLS_MENU, crate::views::menus::TOOLS_AI);
+        let r = hit(&app, &a);
+        assert_eq!((r.w, r.h), (super::AI_BUTTON.w, super::AI_BUTTON.h));
+        click(&mut app, &mut c, r.cx(), r.cy());
+        let open = app.state.dialogs.last().is_some_and(|d| {
+            matches!(d.body, crate::dialog::Body::Project(crate::project_forms::Form::Ai(_)))
+        });
+        assert!(open, "the AI assistant opens");
+    }
+
     #[test]
     fn toolbars_scaling_scales_the_top_band() {
         let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };

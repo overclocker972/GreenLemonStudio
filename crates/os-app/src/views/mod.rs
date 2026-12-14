@@ -68,6 +68,8 @@ pub struct FrameInfo {
     pub song_pos_drag: bool,
     /// What the toolbar editor's drag carries (spec: ui/toolbar-menu.md §8).
     pub bar_drag: Option<crate::toolbar::BarDrag>,
+    /// An AI request is running (the toolbar's IA button shimmers; GreenLemonStudio).
+    pub ai_busy: bool,
 }
 
 /// UI text at a nominal size (Cuprum; spec §10).

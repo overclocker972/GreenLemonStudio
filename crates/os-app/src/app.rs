@@ -4096,6 +4096,7 @@ impl App {
             || self.state.browser_marquee.borrow().is_some()
             || self.state.browser_play.is_some()
             || self.state.cpu.fps_view
+            || self.ai.busy()
     }
 
     /// Linux: a plugin window is open (its X11 events and the editor's run loop are served on the tick).
@@ -4221,7 +4222,12 @@ impl App {
         self.record_tick();
         self.audio_log.tick(&self.state.session.settings);
         self.update_tick();
+        let ai_was = self.ai.busy();
         self.ai_tick();
+        // The IA button's sweep moves while a request runs, and comes back to rest when it ends.
+        if ai_was || self.ai.busy() {
+            self.damage_band(views::toolbar::AI_BUTTON);
+        }
         self.wallpaper_tick();
         // CPU panel (spec: ui/main-window.md §13) and the Plugin performance monitor: a reading at the panel's refresh
         // rate.
@@ -4321,6 +4327,7 @@ impl App {
                 Some(Drag::Bar(d)) => Some(d),
                 _ => None,
             },
+            ai_busy: self.ai.busy(),
         }
     }
 

@@ -254,6 +254,13 @@ pub struct AiJob {
     intent: Option<os_ai::intent::Intent>,
 }
 
+impl AiJob {
+    /// A request (a generation or a question) is running.
+    pub fn busy(&self) -> bool {
+        self.rx.is_some() || self.ask_rx.is_some()
+    }
+}
+
 fn top(app: &mut App) -> Option<&mut AiForm> {
     match &mut app.state.dialogs.last_mut()?.body {
         Body::Project(Form::Ai(f)) => Some(f),

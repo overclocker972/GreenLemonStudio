@@ -234,6 +234,8 @@ pub const HELP_ABOUT: usize = 11;
 /// Index of the ADD and TOOLS menus.
 pub const ADD_MENU: usize = 2;
 pub const TOOLS_MENU: usize = 6;
+/// TOOLS > AI assistant (the toolbar's IA button, GreenLemonStudio).
+pub const TOOLS_AI: usize = 3;
 /// `MenuItem(PATTERNS, PATTERN_PICK + n)` selects pattern `n` (the pattern list column).
 pub const PATTERNS: usize = 3;
 pub const PATTERN_PICK: usize = 1000;
@@ -1100,6 +1102,7 @@ mod tests {
         assert_eq!(item_at(HELP_MENU, HELP_ABOUT).map(|it| it.label), Some("About..."));
         assert_eq!(MENUS[ADD_MENU].title, "ADD");
         assert_eq!(MENUS[TOOLS_MENU].title, "TOOLS");
+        assert_eq!(item_at(TOOLS_MENU, TOOLS_AI).map(|it| it.label), Some(AI_LABEL));
         assert_eq!(l(FILE_EXIT), Some("Exit"));
         assert_eq!(MENUS[PATTERNS].title, "PATTERNS");
         assert_eq!(MENUS[VIEW].title, "VIEW");
