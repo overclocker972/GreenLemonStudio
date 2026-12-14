@@ -6,11 +6,12 @@
 // Nothing leaves the Mac. The app runs it as a child process, on a thread of its own, never on the audio thread.
 //
 //   glstudio-apple-ai --check        prints {"status":"available"} or {"status":"<reason>"}
-//   glstudio-apple-ai < request.json prints {"json":"<the model's answer>"} or {"error":"<code>","detail":"..."}
+//   glstudio-apple-ai < request.json prints {"json":"<the model's answer>"} ({"text":...} for "text") or {"error":"<code>","detail":"..."}
 //
-// request.json: {"instructions": String, "prompt": String, "format": "sketch" | "notes", "parts": [String]}
+// request.json: {"instructions": String, "prompt": String, "format": "sketch" | "notes" | "text", "parts": [String]}
 // "sketch" asks for a musical outline (key, chord degrees, drum steps, a melodic motif) that the app turns into notes;
-// "notes" asks for the notes themselves (the modes that rework the user's pattern). Exit codes: 2 bad input,
+// "notes" asks for the notes themselves (the modes that rework the user's pattern); "text" asks for a plain answer in
+// words (project analysis, questions about the app). Exit codes: 2 bad input,
 // 3 model unavailable, 4 generation failed.
 
 import Foundation
@@ -105,6 +106,13 @@ if case .unavailable(let reason) = model.availability {
     exit(3)
 }
 do {
+    // A plain answer in words (project analysis, questions about the app): no schema.
+    if input.format == "text" {
+        let session = LanguageModelSession(instructions: input.instructions)
+        let response = try await session.respond(to: input.prompt)
+        out(["text": response.content])
+        exit(0)
+    }
     let schema = input.format == "notes" ? try notesSchema() : try sketchSchema(parts: input.parts ?? ["drums", "chords", "bass", "melody"])
     let session = LanguageModelSession(instructions: input.instructions)
     let response = try await session.respond(to: input.prompt, schema: schema)

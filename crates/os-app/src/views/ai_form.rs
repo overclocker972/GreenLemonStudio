@@ -3,16 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! The AI assistant's form (GreenLemonStudio, `crate::ai_ui::AiForm`), painted in the dialogs' frame: the prompt, the
-//! mode, the length, the provider with its model and key (or server; Apple's model needs neither), the last error, a mini piano roll of what came
-//! back, then Effacer and Générer / Insérer.
+//! The AI assistant's form (GreenLemonStudio, `crate::ai_ui::AiForm`), painted in the dialogs' frame: the task, the
+//! prompt, the mode and the length (to create notes), the provider with its model and key (or server; Apple's model
+//! needs neither), the last error, a mini piano roll of what came back or the answer in words, then Effacer and the
+//! main button.
 
 use os_ai::{Generated, Mode, Role};
 use os_ui::{kit, Color, Font, Rect};
 
 use super::dialog::{button, field, frame, hit, place, BTN_H, BTN_W};
 use super::project_forms::label;
-use crate::ai_ui::{self as ai, AiForm, Provider};
+use crate::ai_ui::{self as ai, AiForm, Provider, Task};
 use crate::app::{Action, State, Ui};
 use crate::dialog::{DHit, Modal};
 use crate::project_forms::FHit;
@@ -23,9 +24,12 @@ const ROW: f32 = 30.0;
 const LABEL_W: f32 = 104.0;
 const PREVIEW_H: f32 = 170.0;
 
+/// The rows only creating notes needs (the mode's two, the length): the answer's area takes their place otherwise.
+const CREATE_ROWS: f32 = 3.0 * ROW;
+
 /// The form's height.
 pub fn height() -> f32 {
-    TOP + 7.0 * ROW + 24.0 + PREVIEW_H + 16.0 + BTN_H + 12.0
+    TOP + 8.0 * ROW + 24.0 + PREVIEW_H + 16.0 + BTN_H + 12.0
 }
 
 /// A colour per role, for the preview.
@@ -48,31 +52,27 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &AiForm) {
     let mut y = r.y + TOP;
     let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
 
+    // The task.
+    label(ui, x0, text_y(y), "Tâche", true);
+    let labels: Vec<&str> = Task::ALL.iter().map(|t| t.label()).collect();
+    let chosen = Task::ALL.iter().position(|t| *t == f.task).map(|p| p as u8);
+    segs(ui, Rect::new(cx, y, right - cx, 22.0), ai::SEG_TASK, 0, &labels, chosen, f.busy, "Créer des notes, faire analyser le projet, ou demander comment faire quelque chose");
+    y += ROW;
+
     // The prompt.
-    label(ui, x0, text_y(y), "Demande", true);
+    label(ui, x0, text_y(y), if f.task == Task::Ask { "Question" } else { "Demande" }, true);
     let b = Rect::new(cx, y - 1.0, right - cx, 24.0);
-    field(ui, b, &f.prompt, f.focus == ai::F_PROMPT, DHit::Form(FHit::Field(ai::F_PROMPT)), "Style, tonalité, ambiance… (ex. « trap sombre en la mineur »)");
+    let placeholder = match f.task {
+        Task::Create => "Style, tonalité, ambiance… (ex. « mélodie mélancolique à 120 BPM avec des accords de piano »)",
+        Task::Analyze => "Facultatif : ce qui vous intéresse (ex. « le mixage », « la structure »)",
+        Task::Ask => "Ex. « comment ajouter un effet sur une piste ? »",
+    };
+    field(ui, b, &f.prompt, f.focus == ai::F_PROMPT, DHit::Form(FHit::Field(ai::F_PROMPT)), placeholder);
     y += ROW + 2.0;
 
-    // The mode, on two rows.
-    label(ui, x0, text_y(y), "Mode", true);
-    let rows: [&[Mode]; 2] = [&Mode::ALL[..5], &Mode::ALL[5..]];
-    let mut i = 0u8;
-    for modes in rows {
-        let labels: Vec<&str> = modes.iter().map(|m| m.label()).collect();
-        let chosen = modes.iter().position(|m| *m == f.mode).map(|p| p as u8 + i);
-        segs(ui, Rect::new(cx, y, right - cx, 22.0), ai::SEG_MODE, i, &labels, chosen, f.busy, "Ce que l'IA doit écrire");
-        i += modes.len() as u8;
-        y += ROW;
+    if f.task == Task::Create {
+        y = create_settings(ui, f, x0, cx, right, y);
     }
-
-    // The length.
-    label(ui, x0, text_y(y), "Mesures", true);
-    let labels: Vec<String> = ai::BARS.iter().map(|b| b.to_string()).collect();
-    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-    let chosen = ai::BARS.iter().position(|b| *b == f.bars).map(|p| p as u8);
-    segs(ui, Rect::new(cx, y, 250.0, 22.0), ai::SEG_BARS, 0, &labels, chosen, f.busy, "La longueur du pattern, en mesures");
-    y += ROW;
 
     // The provider.
     label(ui, x0, text_y(y), "Fournisseur", true);
@@ -94,6 +94,33 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &AiForm) {
     }
 
     after_settings(ui, r, f, x0, right, y);
+}
+
+/// The mode (two rows) and the length, from `y`; returns the `y` below them.
+fn create_settings(ui: &mut Ui, f: &AiForm, x0: f32, cx: f32, right: f32, mut y: f32) -> f32 {
+    let font = Font::new(13);
+    let lh = ui.c.line_height(font);
+    let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
+
+    // The mode, on two rows.
+    label(ui, x0, text_y(y), "Mode", true);
+    let rows: [&[Mode]; 2] = [&Mode::ALL[..5], &Mode::ALL[5..]];
+    let mut i = 0u8;
+    for modes in rows {
+        let labels: Vec<&str> = modes.iter().map(|m| m.label()).collect();
+        let chosen = modes.iter().position(|m| *m == f.mode).map(|p| p as u8 + i);
+        segs(ui, Rect::new(cx, y, right - cx, 22.0), ai::SEG_MODE, i, &labels, chosen, f.busy, "Ce que l'IA doit écrire");
+        i += modes.len() as u8;
+        y += ROW;
+    }
+
+    // The length.
+    label(ui, x0, text_y(y), "Mesures", true);
+    let labels: Vec<String> = ai::BARS.iter().map(|b| b.to_string()).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let chosen = ai::BARS.iter().position(|b| *b == f.bars).map(|p| p as u8);
+    segs(ui, Rect::new(cx, y, 250.0, 22.0), ai::SEG_BARS, 0, &labels, chosen, f.busy, "La longueur du pattern, en mesures");
+    y + ROW
 }
 
 /// The model row (Claude's three presets beside its field), then the key (Claude) or the server (Ollama), from `y`.
@@ -147,10 +174,12 @@ fn after_settings(ui: &mut Ui, r: Rect, f: &AiForm, x0: f32, right: f32, mut y: 
     let lh = ui.c.line_height(font);
     let text_y = |y: f32| (y + 11.0 - lh / 2.0).round();
 
-    // The last error, what the words were understood as (read again as they are typed), or what the mode does.
-    let understood = os_ai::intent::read(&f.prompt.text).summary();
+    // The last error, what the words were understood as (read again as they are typed), or what the task or mode does.
+    let understood = if f.task == Task::Create { os_ai::intent::read(&f.prompt.text).summary() } else { String::new() };
     let line = match &f.error {
         Some(e) => e.clone(),
+        None if f.task == Task::Analyze => "L'IA commente ce que contient le projet (tempo, canaux, patterns, mixage) ; rien n'est modifié.".into(),
+        None if f.task == Task::Ask => "L'IA répond d'après le guide de l'application (menus, raccourcis) ; rien n'est modifié.".into(),
         None if !understood.is_empty() => format!("Compris : {understood}"),
         None if f.mode.needs_context() => "Ce mode part des notes du pattern courant.".into(),
         None => "Le résultat s'insère dans un nouveau pattern ; Cmd+Z l'annule.".into(),
@@ -159,22 +188,30 @@ fn after_settings(ui: &mut Ui, r: Rect, f: &AiForm, x0: f32, right: f32, mut y: 
     ui.c.text_clip(font, x0, text_y(y), right - x0, ink, &line);
     y += 24.0;
 
-    // The preview.
-    let p = Rect::new(x0, y, right - x0, PREVIEW_H);
-    preview(ui, p, f);
+    // The preview, or the answer (taller: the mode and length rows are not there).
+    if f.task == Task::Create {
+        preview(ui, Rect::new(x0, y, right - x0, PREVIEW_H), f);
+    } else {
+        answer(ui, Rect::new(x0, y, right - x0, PREVIEW_H + CREATE_ROWS), f);
+    }
 
-    // Effacer, then Générer / Insérer.
+    // Effacer, then the main button.
     let bw = (ui.c.text_width(font, "Génération…") + 28.0).max(BTN_W).round();
     let b = Rect::new(r.right() - 14.0 - bw, r.bottom() - 12.0 - BTN_H, bw, BTN_H);
     let act = Action::Dlg(DHit::Form(FHit::Main));
     let down = ui.down(b, &act);
-    let hint = if f.preview.is_some() { "Insérer dans un nouveau pattern (Entrée)" } else { "Demander à l'IA (Entrée)" };
+    let hint = match f.task {
+        Task::Create if f.preview.is_some() => "Insérer dans un nouveau pattern (Entrée)",
+        Task::Create => "Demander à l'IA (Entrée)",
+        Task::Analyze => "Faire analyser le projet par l'IA (Entrée)",
+        Task::Ask => "Poser la question à l'IA (Entrée)",
+    };
     let hov = !f.busy && ui.hit(b, act, hint);
     button(ui, b, f.main_label(), true, hov, down && !f.busy, false);
     if f.busy {
         ui.veil(b, t.sunken);
     }
-    if f.preview.is_some() && !f.busy {
+    if (f.preview.is_some() || f.answer.is_some()) && !f.busy {
         let ew = (ui.c.text_width(font, "Effacer") + 28.0).max(BTN_W).round();
         let e = Rect::new(b.x - 8.0 - ew, b.y, ew, BTN_H);
         let act = Action::Dlg(DHit::Form(FHit::Auto));
@@ -212,6 +249,63 @@ fn small_button(ui: &mut Ui, b: Rect, text: &str, h: FHit, enabled: bool, hint: 
     if !enabled {
         ui.veil(b, t.sunken);
     }
+}
+
+/// The answer in words, wrapped to `p`'s width; what does not fit ends in an ellipsis.
+fn answer(ui: &mut Ui, p: Rect, f: &AiForm) {
+    let t = ui.t;
+    let font = Font::new(13);
+    let lh = ui.c.line_height(font);
+    ui.c.fill_rrect(p, 8.0, t.sunken);
+    let Some(text) = &f.answer else {
+        let text = if f.busy { "Réflexion en cours… (Échap ferme et abandonne)" } else { "La réponse apparaîtra ici." };
+        let w = ui.c.text_width(font, text);
+        ui.c.text(font, (p.cx() - w / 2.0).round(), (p.cy() - lh / 2.0).round(), t.text_faint, text);
+        return;
+    };
+    let inner = p.w - 24.0;
+    let step = (lh + 3.0).round();
+    let fits = ((p.h - 20.0) / step).floor().max(1.0) as usize;
+    let mut lines = wrap(text, inner, |s| ui.c.text_width(font, s));
+    if lines.len() > fits {
+        lines.truncate(fits);
+        if let Some(last) = lines.last_mut() {
+            while !last.is_empty() && ui.c.text_width(font, &format!("{last} …")) > inner {
+                last.pop();
+            }
+            last.push_str(" …");
+        }
+    }
+    ui.c.push_clip(p);
+    let mut y = p.y + 10.0;
+    for l in &lines {
+        ui.c.text(font, p.x + 12.0, y.round(), t.text, l);
+        y += step;
+    }
+    ui.c.pop_clip();
+}
+
+/// `text` cut into lines no wider than `width` (as `measure` says), at spaces, keeping its own line breaks; a word
+/// too long for a line gets one of its own.
+pub fn wrap(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> Vec<String> {
+    let mut out = Vec::new();
+    for para in text.lines() {
+        let mut line = String::new();
+        for word in para.split_whitespace() {
+            let candidate = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
+            if line.is_empty() || measure(&candidate) <= width {
+                line = candidate;
+            } else {
+                out.push(std::mem::take(&mut line));
+                line = word.to_string();
+            }
+        }
+        out.push(line);
+    }
+    while out.last().is_some_and(String::is_empty) {
+        out.pop();
+    }
+    out
 }
 
 /// The mini piano roll: each track's notes in its role's colour over bar lines, a legend at the top.
@@ -282,4 +376,18 @@ fn roll(ui: &mut Ui, area: Rect, g: &Generated, bars: u8) {
         }
     }
     ui.c.pop_clip();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wrap;
+
+    #[test]
+    fn wrap_cuts_at_spaces_and_keeps_line_breaks() {
+        let w = |s: &str| s.chars().count() as f32;
+        assert_eq!(wrap("un deux trois quatre", 9.0, w), ["un deux", "trois", "quatre"]);
+        assert_eq!(wrap("a\n\nb c", 3.0, w), ["a", "", "b c"]);
+        assert_eq!(wrap("anticonstitutionnellement x", 5.0, w), ["anticonstitutionnellement", "x"]);
+        assert!(wrap("", 5.0, w).is_empty());
+    }
 }

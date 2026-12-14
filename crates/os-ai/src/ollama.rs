@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::ask::Question;
 use crate::{Generated, MusicAiProvider, Request};
 
 pub const DEFAULT_URL: &str = "http://localhost:11434";
@@ -38,6 +39,26 @@ impl OllamaProvider {
             ]
         })
     }
+
+    /// The body of a question ([`crate::ask`]): no `format`, the answer is plain text.
+    pub fn ask_body(&self, q: &Question) -> Value {
+        json!({
+            "model": self.model,
+            "stream": false,
+            "messages": [
+                { "role": "system", "content": crate::ask::system() },
+                { "role": "user", "content": crate::ask::prompt(q, None) }
+            ]
+        })
+    }
+
+    fn post(&self, body: &Value) -> Result<String, String> {
+        let agent = crate::net::agent(Duration::from_secs(600))?;
+        let url = format!("{}/api/chat", self.url);
+        let (status, body) = crate::net::post_json(&agent, &url, &[], body)
+            .map_err(|e| format!("Ollama ne répond pas sur {} (lancez « ollama serve ») : {e}", self.url))?;
+        answer(status, &body, &self.model)
+    }
 }
 
 impl MusicAiProvider for OllamaProvider {
@@ -46,12 +67,12 @@ impl MusicAiProvider for OllamaProvider {
     }
 
     fn generate(&self, req: &Request) -> Result<Generated, String> {
-        let agent = crate::net::agent(Duration::from_secs(600))?;
-        let url = format!("{}/api/chat", self.url);
-        let (status, body) = crate::net::post_json(&agent, &url, &[], &self.body(req))
-            .map_err(|e| format!("Ollama ne répond pas sur {} (lancez « ollama serve ») : {e}", self.url))?;
-        let text = answer(status, &body, &self.model)?;
+        let text = self.post(&self.body(req))?;
         crate::parse(&text, req)
+    }
+
+    fn ask(&self, q: &Question) -> Result<String, String> {
+        self.post(&self.ask_body(q)).map(|t| t.trim().to_string())
     }
 }
 
@@ -83,6 +104,13 @@ mod tests {
         assert_eq!(b["stream"], false);
         assert_eq!(b["messages"][0]["role"], "system");
         assert_eq!(b["format"]["type"], "object");
+    }
+
+    #[test]
+    fn a_question_has_no_format() {
+        let b = OllamaProvider::new("", "").ask_body(&crate::ask::Question { topic: crate::ask::Topic::Analyze, text: String::new(), facts: "Tempo : 120".into() });
+        assert!(b.get("format").is_none());
+        assert_eq!(b["messages"][1]["role"], "user");
     }
 
     #[test]

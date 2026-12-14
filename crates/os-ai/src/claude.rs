@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::ask::Question;
 use crate::{Generated, MusicAiProvider, Request};
 
 pub const URL: &str = "https://api.anthropic.com/v1/messages";
@@ -40,6 +41,24 @@ impl ClaudeProvider {
             "output_config": { "format": { "type": "json_schema", "schema": crate::schema() } }
         })
     }
+
+    /// The body of a question ([`crate::ask`]): plain text, a shorter answer.
+    pub fn ask_body(&self, q: &Question) -> Value {
+        json!({
+            "model": self.model,
+            "max_tokens": 4000,
+            "thinking": { "type": "adaptive" },
+            "system": crate::ask::system(),
+            "messages": [{ "role": "user", "content": crate::ask::prompt(q, None) }]
+        })
+    }
+
+    fn post(&self, body: &Value) -> Result<String, String> {
+        let agent = crate::net::agent(Duration::from_secs(600))?;
+        let headers = [("x-api-key", self.key.as_str()), ("anthropic-version", "2023-06-01")];
+        let (status, body) = crate::net::post_json(&agent, URL, &headers, body)?;
+        answer(status, &body)
+    }
 }
 
 impl MusicAiProvider for ClaudeProvider {
@@ -48,11 +67,12 @@ impl MusicAiProvider for ClaudeProvider {
     }
 
     fn generate(&self, req: &Request) -> Result<Generated, String> {
-        let agent = crate::net::agent(Duration::from_secs(600))?;
-        let headers = [("x-api-key", self.key.as_str()), ("anthropic-version", "2023-06-01")];
-        let (status, body) = crate::net::post_json(&agent, URL, &headers, &self.body(req))?;
-        let text = answer(status, &body)?;
+        let text = self.post(&self.body(req))?;
         crate::parse(&text, req)
+    }
+
+    fn ask(&self, q: &Question) -> Result<String, String> {
+        self.post(&self.ask_body(q)).map(|t| t.trim().to_string())
     }
 }
 
@@ -101,6 +121,15 @@ mod tests {
         assert_eq!(b["output_config"]["format"]["type"], "json_schema");
         assert_eq!(b["messages"].as_array().unwrap().len(), 1, "no assistant prefill");
         assert!(!b.to_string().contains("\"k\""), "the key never goes in the body");
+    }
+
+    #[test]
+    fn a_question_asks_for_words() {
+        let p = ClaudeProvider::new("", "k".into());
+        let b = p.ask_body(&crate::ask::Question { topic: crate::ask::Topic::Analyze, text: String::new(), facts: "Tempo : 120".into() });
+        assert!(b.get("output_config").is_none(), "a plain answer: no schema");
+        assert!(b["messages"][0]["content"].as_str().unwrap().contains("Tempo : 120"));
+        assert!(!b.to_string().contains("\"k\""));
     }
 
     #[test]

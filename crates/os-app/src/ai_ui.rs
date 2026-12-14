@@ -43,6 +43,39 @@ pub const SEG_MODE: u8 = 0;
 pub const SEG_PROVIDER: u8 = 1;
 pub const SEG_BARS: u8 = 2;
 pub const SEG_PRESET: u8 = 3;
+pub const SEG_TASK: u8 = 4;
+
+/// What the assistant is asked for: notes, or words.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Task {
+    /// Notes, into a new pattern after a preview.
+    Create,
+    /// An analysis of the open project.
+    Analyze,
+    /// How to do something in the app.
+    Ask,
+}
+
+impl Task {
+    pub const ALL: [Task; 3] = [Task::Create, Task::Analyze, Task::Ask];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Task::Create => "Créer",
+            Task::Analyze => "Analyser mon projet",
+            Task::Ask => "Poser une question",
+        }
+    }
+
+    /// The question's topic: none for notes.
+    pub fn topic(self) -> Option<os_ai::ask::Topic> {
+        match self {
+            Task::Create => None,
+            Task::Analyze => Some(os_ai::ask::Topic::Analyze),
+            Task::Ask => Some(os_ai::ask::Topic::Howto),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
@@ -99,6 +132,7 @@ impl Provider {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AiForm {
+    pub task: Task,
     pub prompt: Field,
     pub mode: Mode,
     pub provider: Provider,
@@ -113,6 +147,8 @@ pub struct AiForm {
     /// A generation is running.
     pub busy: bool,
     pub preview: Option<Generated>,
+    /// The last answer in words (Analyser, Question).
+    pub answer: Option<String>,
     pub error: Option<String>,
 }
 
@@ -130,6 +166,7 @@ impl AiForm {
         let mode = crate::prefs::text(PREF_MODE).and_then(|m| Mode::ALL.iter().copied().find(|x| format!("{x:?}") == m)).unwrap_or(Mode::Beat);
         let bars = crate::prefs::text(PREF_BARS).and_then(|b| b.parse().ok()).filter(|b| BARS.contains(b)).unwrap_or(4);
         AiForm {
+            task: Task::Create,
             prompt: Field::default(),
             mode,
             provider,
@@ -141,6 +178,7 @@ impl AiForm {
             focus: F_PROMPT,
             busy: false,
             preview: None,
+            answer: None,
             error: None,
         }
     }
@@ -167,14 +205,24 @@ impl AiForm {
         }
     }
 
-    /// What Main does now: generate, or insert what came back.
+    /// What Main does now: generate, insert what came back, or ask.
     pub fn main_label(&self) -> &'static str {
-        if self.busy {
-            "Génération…"
-        } else if self.preview.is_some() {
-            "Insérer"
-        } else {
-            "Générer"
+        match self.task {
+            _ if self.busy && self.task == Task::Create => "Génération…",
+            _ if self.busy => "Réflexion…",
+            Task::Create if self.preview.is_some() => "Insérer",
+            Task::Create => "Générer",
+            Task::Analyze => "Analyser",
+            Task::Ask => "Demander",
+        }
+    }
+
+    fn set_task(&mut self, t: Task) {
+        if t != self.task {
+            self.task = t;
+            self.preview = None;
+            self.answer = None;
+            self.error = None;
         }
     }
 }
@@ -184,10 +232,24 @@ pub fn masked_field(f: &Field) -> Field {
     Field { text: "•".repeat(f.len()), caret: f.caret, all: f.all }
 }
 
+/// The model `provider` names, ready to ask (on the worker thread: the key is read from the Keychain there).
+fn build(provider: Provider, model: &str, url: &str) -> Result<Box<dyn MusicAiProvider>, String> {
+    match provider {
+        Provider::Apple => Ok(Box::new(os_ai::apple::AppleProvider::new())),
+        Provider::Claude => os_ai::keychain::load()
+            .map(|key| Box::new(os_ai::claude::ClaudeProvider::new(model, key)) as Box<dyn MusicAiProvider>)
+            .ok_or_else(|| "Aucune clé API Anthropic dans le Trousseau.".to_string()),
+        Provider::Ollama => Ok(Box::new(os_ai::ollama::OllamaProvider::new(url, model))),
+    }
+}
+
 /// The running generation, if any.
 #[derive(Default)]
 pub struct AiJob {
     rx: Option<Receiver<Result<Generated, String>>>,
+    /// A running question: its answer, and what to fall back on without one.
+    ask_rx: Option<Receiver<Result<String, String>>>,
+    asked: Option<(os_ai::ask::Topic, String)>,
     /// What the running (or last) request's words asked for: its tempo is applied and its sound loaded on insertion.
     intent: Option<os_ai::intent::Intent>,
 }
@@ -261,6 +323,11 @@ impl App {
         let f = top(self)?;
         match h {
             FHit::Field(k) => f.focus = k.min(f.provider.fields() - 1),
+            FHit::Seg(SEG_TASK, i) if !f.busy => {
+                if let Some(&t) = Task::ALL.get(usize::from(i)) {
+                    f.set_task(t);
+                }
+            }
             FHit::Seg(SEG_MODE, i) if !f.busy => {
                 if let Some(&m) = Mode::ALL.get(usize::from(i)) {
                     f.mode = m;
@@ -290,9 +357,12 @@ impl App {
                 Err(e) => f.error = Some(e),
             },
             // Drop the preview: back to Générer.
-            FHit::Auto if !f.busy => f.preview = None,
+            FHit::Auto if !f.busy => {
+                f.preview = None;
+                f.answer = None;
+            }
             FHit::Main if f.busy => {}
-            FHit::Main if f.preview.is_some() => return Some(Reply::Button(Answer::Ok)),
+            FHit::Main if f.task == Task::Create && f.preview.is_some() => return Some(Reply::Button(Answer::Ok)),
             FHit::Main => {
                 let f = f.clone();
                 self.ai_start(&f);
@@ -331,7 +401,10 @@ impl App {
     /// generation's answer).
     pub fn ai_form_closed(&mut self, f: AiForm, reply: Reply) {
         self.ai.rx = None;
+        self.ai.ask_rx = None;
+        self.ai.asked = None;
         if reply == Reply::Button(Answer::Ok)
+            && f.task == Task::Create
             && let Some(g) = &f.preview
         {
             self.ai_insert(g);
@@ -346,8 +419,10 @@ impl App {
             Provider::Claude => crate::prefs::set_text(PREF_MODEL, f.model.text.trim()),
             Provider::Ollama => crate::prefs::set_text(PREF_OLLAMA_MODEL, f.model.text.trim()),
         }
-        crate::prefs::set_text(PREF_MODE, &format!("{:?}", f.mode));
-        crate::prefs::set_text(PREF_BARS, &f.bars.to_string());
+        if f.task == Task::Create {
+            crate::prefs::set_text(PREF_MODE, &format!("{:?}", f.mode));
+            crate::prefs::set_text(PREF_BARS, &f.bars.to_string());
+        }
         if f.provider == Provider::Ollama {
             crate::prefs::set_text(PREF_URL, f.url.text.trim());
         }
@@ -367,6 +442,9 @@ impl App {
             }
         } else if f.provider == Provider::Claude && !f.stored {
             return fail(self, "Entrez une clé API Anthropic (elle sera gardée dans le Trousseau macOS).".into());
+        }
+        if let Some(topic) = f.task.topic() {
+            return self.ai_ask(f, topic);
         }
         // What the words ask for wins over the form: « une mélodie ... à 120 BPM sur 8 mesures » sets the mode, the
         // tempo and the length, and the form shows the mode and length used.
@@ -389,14 +467,7 @@ impl App {
         let (provider, model, url) = (f.provider, f.model.text.trim().to_string(), f.url.text.trim().to_string());
         let (tx, rx) = mpsc::channel();
         let spawned = std::thread::Builder::new().name("glstudio-ai".into()).spawn(move || {
-            let p: Result<Box<dyn MusicAiProvider>, String> = match provider {
-                Provider::Apple => Ok(Box::new(os_ai::apple::AppleProvider::new())),
-                Provider::Claude => os_ai::keychain::load()
-                    .map(|key| Box::new(os_ai::claude::ClaudeProvider::new(&model, key)) as Box<dyn MusicAiProvider>)
-                    .ok_or_else(|| "Aucune clé API Anthropic dans le Trousseau.".to_string()),
-                Provider::Ollama => Ok(Box::new(os_ai::ollama::OllamaProvider::new(&url, &model))),
-            };
-            let _ = tx.send(p.and_then(|p| p.generate(&req)));
+            let _ = tx.send(build(provider, &model, &url).and_then(|p| p.generate(&req)));
             crate::wake_ui();
         });
         if let Err(e) = spawned {
@@ -411,8 +482,45 @@ impl App {
         }
     }
 
+    /// Asks `topic` for form `f` on a thread of its own: the app gathers the facts (the project's content, or the guide
+    /// entries the words match) and the model only puts them into words.
+    fn ai_ask(&mut self, f: &AiForm, topic: os_ai::ask::Topic) {
+        let text = f.prompt.text.trim().to_string();
+        let facts = match topic {
+            os_ai::ask::Topic::Analyze => crate::ai_guide::analyze_facts(&self.state),
+            os_ai::ask::Topic::Howto if text.is_empty() => {
+                if let Some(t) = top(self) {
+                    t.error = Some("Écrivez votre question dans « Demande » (ex. « comment ajouter un effet ? »).".into());
+                }
+                return;
+            }
+            os_ai::ask::Topic::Howto => crate::ai_guide::howto_facts(&text),
+        };
+        let q = os_ai::ask::Question { topic, text: text.clone(), facts };
+        let (provider, model, url) = (f.provider, f.model.text.trim().to_string(), f.url.text.trim().to_string());
+        let (tx, rx) = mpsc::channel();
+        let spawned = std::thread::Builder::new().name("glstudio-ai-ask".into()).spawn(move || {
+            let _ = tx.send(build(provider, &model, &url).and_then(|p| p.ask(&q)));
+            crate::wake_ui();
+        });
+        if let Err(e) = spawned {
+            if let Some(t) = top(self) {
+                t.error = Some(e.to_string());
+            }
+            return;
+        }
+        self.ai.ask_rx = Some(rx);
+        self.ai.asked = Some((topic, text));
+        if let Some(t) = top(self) {
+            t.busy = true;
+            t.error = None;
+            t.answer = None;
+        }
+    }
+
     /// Each UI tick: a finished generation's answer, into the form if it is still open.
     pub fn ai_tick(&mut self) {
+        self.ai_answer_tick();
         let Some(rx) = &self.ai.rx else { return };
         let r = match rx.try_recv() {
             Ok(r) => r,
@@ -427,6 +535,29 @@ impl App {
                 Ok(g) => f.preview = Some(g),
                 Err(e) => f.error = Some(e),
             }
+            self.invalidate();
+        }
+    }
+
+    /// A finished question's answer; without one (no model, no network, an error), what the app knows itself, said
+    /// to come from the app.
+    fn ai_answer_tick(&mut self) {
+        let Some(rx) = &self.ai.ask_rx else { return };
+        let r = match rx.try_recv() {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("la demande s'est interrompue".into()),
+        };
+        self.ai.ask_rx = None;
+        let (topic, text) = self.ai.asked.take().unwrap_or((os_ai::ask::Topic::Analyze, String::new()));
+        let answer = match r {
+            Ok(a) if !a.trim().is_empty() => a.trim().to_string(),
+            Ok(_) => crate::ai_guide::local_answer(topic, &text, &self.state, "réponse vide"),
+            Err(e) => crate::ai_guide::local_answer(topic, &text, &self.state, e.trim_end_matches('.')),
+        };
+        if let Some(f) = top(self) {
+            f.busy = false;
+            f.answer = Some(answer);
             self.invalidate();
         }
     }
@@ -549,6 +680,49 @@ mod tests {
         assert!(top(&mut app).is_some());
     }
 
+    /// The task row switches what Main does, and forgets what the other task brought back; Main never inserts a
+    /// preview outside Créer.
+    #[test]
+    fn the_task_row_switches_what_main_does() {
+        let mut app = app();
+        app.key(&Key::Character("i".into()), true, false);
+        assert_eq!(top(&mut app).unwrap().main_label(), "Générer");
+        top(&mut app).unwrap().answer = Some("vieille réponse".into());
+        app.ai_form_click(FHit::Seg(SEG_TASK, 1));
+        let f = top(&mut app).unwrap();
+        assert_eq!((f.task, f.main_label(), f.answer.is_none()), (Task::Analyze, "Analyser", true));
+        app.ai_form_click(FHit::Seg(SEG_TASK, 2));
+        assert_eq!(top(&mut app).unwrap().main_label(), "Demander");
+        // An empty question is not sent.
+        assert_eq!(app.ai_form_click(FHit::Main), None);
+        let f = top(&mut app).unwrap();
+        assert!(!f.busy && f.error.as_deref().is_some_and(|e| e.contains("question")));
+        f.busy = true;
+        assert_eq!(f.main_label(), "Réflexion…");
+    }
+
+    /// Without the model's answer, the window says so and gives what the app knows itself, from the project.
+    #[test]
+    fn a_failed_question_falls_back_on_what_the_app_knows() {
+        let mut app = app();
+        app.key(&Key::Character("i".into()), true, false);
+        app.ai_form_click(FHit::Seg(SEG_TASK, 1));
+        top(&mut app).unwrap().busy = true;
+        let (tx, rx) = mpsc::channel();
+        app.ai.ask_rx = Some(rx);
+        app.ai.asked = Some((os_ai::ask::Topic::Analyze, String::new()));
+        app.ai_tick();
+        assert!(top(&mut app).unwrap().busy, "nothing yet: still waiting");
+        tx.send(Err("Apple Intelligence n'est pas disponible.".into())).unwrap();
+        app.ai_tick();
+        let f = top(&mut app).unwrap();
+        assert!(!f.busy);
+        let a = f.answer.as_deref().unwrap();
+        assert!(a.starts_with("Pas de réponse de l'IA (Apple Intelligence n'est pas disponible)"), "{a}");
+        assert!(a.contains("BPM"), "{a}");
+        assert!(app.ai.ask_rx.is_none());
+    }
+
     /// Cmd+I opens the form; Insérer puts a beat into a new pattern on channels named after its roles, one undo step.
     #[test]
     fn cmd_i_opens_the_form_and_an_insert_is_one_undo_step() {
@@ -649,6 +823,7 @@ mod tests {
     #[test]
     fn tab_order_reaches_the_provider_field() {
         let mut f = AiForm {
+            task: Task::Create,
             prompt: field("trap"),
             mode: Mode::Beat,
             provider: Provider::Claude,
@@ -660,6 +835,7 @@ mod tests {
             focus: 0,
             busy: false,
             preview: None,
+            answer: None,
             error: None,
         };
         assert_eq!(f.field_mut(F_THIRD).text, "k");

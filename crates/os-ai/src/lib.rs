@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub mod apple;
+pub mod ask;
 pub mod claude;
 pub mod intent;
 pub mod keychain;
@@ -236,6 +237,8 @@ pub trait MusicAiProvider: Send {
     /// For messages: "Claude", "Ollama".
     fn name(&self) -> &str;
     fn generate(&self, req: &Request) -> Result<Generated, String>;
+    /// An answer in words ([`ask`]): an analysis of the project or how to do something, resting on the facts given.
+    fn ask(&self, q: &ask::Question) -> Result<String, String>;
 }
 
 /// The JSON schema every answer must follow (also given to the models that can enforce it).

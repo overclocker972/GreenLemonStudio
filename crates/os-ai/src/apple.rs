@@ -29,6 +29,8 @@ pub const HELPER: &str = "glstudio-apple-ai";
 const TIMEOUT: Duration = Duration::from_secs(240);
 /// The context pattern must leave room in the model's 4096 tokens (about 3 characters a token for this JSON).
 const MAX_CONTEXT_PROMPT: usize = 6000;
+/// The facts of a question ([`crate::ask`]) must leave room for a few hundred words of answer in those 4096 tokens.
+const MAX_ASK_FACTS: usize = 3500;
 
 const MINOR: [i32; 7] = [0, 2, 3, 5, 7, 8, 10];
 const MAJOR: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -70,6 +72,15 @@ impl MusicAiProvider for AppleProvider {
                 crate::parse(&expand(&sketch, req).to_string(), req)
             }
         }
+    }
+
+    fn ask(&self, q: &crate::ask::Question) -> Result<String, String> {
+        let input = json!({
+            "instructions": crate::ask::system(),
+            "prompt": crate::ask::prompt(q, Some(MAX_ASK_FACTS)),
+            "format": "text",
+        });
+        run(&input).map(|t| t.trim().to_string())
     }
 }
 
@@ -121,10 +132,13 @@ fn run(input: &Value) -> Result<String, String> {
     answer(&output.stdout)
 }
 
-/// Reads the helper's stdout: `{"json": ...}` or `{"error": code, "detail": ...}`.
+/// Reads the helper's stdout: `{"json": ...}`, `{"text": ...}` or `{"error": code, "detail": ...}`.
 pub fn answer(stdout: &[u8]) -> Result<String, String> {
     let v: Value = serde_json::from_slice(stdout).map_err(|_| "réponse illisible de l'assistant Apple".to_string())?;
-    if let Some(text) = v["json"].as_str() {
+    if let Some(text) = v["json"].as_str().or_else(|| v["text"].as_str()) {
+        if text.trim().is_empty() {
+            return Err("réponse vide de l'IA d'Apple".into());
+        }
         return Ok(text.to_string());
     }
     let detail = v["detail"].as_str().unwrap_or_default();
@@ -586,6 +600,8 @@ mod tests {
         assert!(answer(br#"{"error":"unavailable","detail":"appleIntelligenceNotEnabled"}"#).unwrap_err().contains("Réglages Système"));
         assert!(answer(br#"{"error":"generation","detail":"exceededContextWindowSize(...)"}"#).unwrap_err().contains("trop long"));
         assert!(answer(b"garbage").is_err());
+        assert_eq!(answer(r#"{"text":"Votre projet est à 120 BPM."}"#.as_bytes()).unwrap(), "Votre projet est à 120 BPM.");
+        assert!(answer(br#"{"text":"  "}"#).is_err());
     }
 
     /// The real model, on this Mac: `cargo test -p os-ai -- --ignored --nocapture apple`.
