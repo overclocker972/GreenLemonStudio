@@ -608,7 +608,11 @@ mod tests {
     #[test]
     #[ignore]
     fn live_apple_model() {
-        for (mode, prompt) in [(Mode::Beat, "trap sombre en do mineur"), (Mode::Melody, "house joyeuse en sol majeur")] {
+        for (mode, prompt) in [
+            (Mode::Beat, "trap sombre en do mineur"),
+            (Mode::Melody, "house joyeuse en sol majeur"),
+            (Mode::Melody, "Crée-moi une mélodie mélancolique à 120 BPM avec des accords de piano"),
+        ] {
             let r = Request { mode, prompt: prompt.into(), bars: 4, tempo: 130.0, context: Vec::new() };
             let g = AppleProvider::new().generate(&r).unwrap();
             println!("{mode:?} {:?}: {} notes", g.name, g.note_count());
