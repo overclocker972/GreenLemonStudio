@@ -1,182 +1,318 @@
-<div align="center">
+<p align="right"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
-<img alt="GreenLemonStudio" src="crates/os-app/assets/glstudio.png" width="128">
-
-# GreenLemonStudio (GLStudio)
-
-<p>
-  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
-  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-F4C2D7?style=flat-square">
-  <img alt="macOS Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-black?style=flat-square">
+<p align="center">
+  <img src="crates/os-app/assets/glstudio.png" width="128" alt="GreenLemonStudio icon">
 </p>
 
-**[Français](#français)** · **[English](#english)**
+<h1 align="center">GreenLemonStudio</h1>
 
-</div>
+<p align="center">
+  <b>A free music studio for the Mac, with an AI that writes beats with you.</b><br>
+  Drums, melodies, chords and 808s in a few seconds, right on your Mac, offline and with no account.
+</p>
+
+<p align="center">
+  <a href="https://github.com/overclocker972/GreenLemonStudio/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/overclocker972/GreenLemonStudio?style=flat-square&color=F4C2D7&label=version"></a>
+  <a href="https://github.com/overclocker972/GreenLemonStudio/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/overclocker972/GreenLemonStudio/total?style=flat-square&color=8BC34A"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
+  <img alt="macOS Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-black?style=flat-square&logo=apple">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/made%20with-Rust-B7410E?style=flat-square&logo=rust">
+</p>
+
+<p align="center">
+  <a href="https://github.com/overclocker972/GreenLemonStudio/releases/latest"><img alt="Download for Mac" src="https://img.shields.io/badge/Download_for_Mac-.dmg-F4C2D7?style=for-the-badge&logo=apple&logoColor=white" height="44"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot.webp" width="860" alt="GreenLemonStudio">
+</p>
+
+<p align="center">
+  <a href="#-highlights">Highlights</a> ·
+  <a href="#-screenshots">Screenshots</a> ·
+  <a href="#-installation">Installation</a> ·
+  <a href="#-getting-started">Getting started</a> ·
+  <a href="#-the-ai-assistant">AI assistant</a> ·
+  <a href="#-keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#-faq">FAQ</a> ·
+  <a href="#-build-from-source">Build</a>
+</p>
 
 ---
 
-## Français
-
-GreenLemonStudio (GLStudio) est un logiciel libre de production musicale (DAW) écrit en Rust. C'est un **fork de
-[Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)**, créé par ItsAlphaNeon et ses contributeurs. Tout le
-moteur audio, les instruments, les effets, la playlist et le mixer viennent de Lemon Studio. GLStudio y ajoute :
-
-- **Assistant IA musical** (Cmd+I). Il génère une batterie, une mélodie, des accords, une basse/808 ou un beat complet,
-  et propose Variation, Continuer, Harmoniser et Humaniser sur le pattern courant. Le résultat s'affiche en aperçu
-  avant d'être inséré dans un nouveau pattern, et Cmd+Z annule l'insertion d'un coup. Par défaut, il utilise
-  **Apple Intelligence**, le modèle intégré au Mac : gratuit, hors ligne, sans clé ni installation. Claude (en ligne,
-  clé API) et Ollama (local) restent au choix. La clé API est rangée dans le trousseau macOS (ou lue dans
-  `ANTHROPIC_API_KEY`) et n'est jamais écrite dans un fichier. Les requêtes passent par un thread à part : l'audio ne bloque jamais.
-- **Liquid Glass.** Les fenêtres flottantes sont légèrement translucides, avec un reflet discret. L'option se trouve
-  dans les réglages et respecte « Réduire la transparence » de macOS.
-- **Fonds d'écran animés importés.** Une vidéo (MP4, MOV, WebM, MKV…) ou un GIF joue en boucle derrière les fenêtres,
-  avec flou et voile réglables. Il faut [`ffmpeg`](https://ffmpeg.org/) (`brew install ffmpeg`) ; sans lui, les images
-  fixes (PNG, JPEG) restent possibles.
-- **Thèmes GLStudio** (Rose pâle, Rose nuit, Clair, Sombre, Green Lemon). Les thèmes d'origine restent disponibles.
-- **Sauvegarde automatique toutes les 5 minutes et récupération après plantage.** Au redémarrage, GLStudio propose de
-  rouvrir le travail non enregistré.
-- **Correctifs** de plusieurs bugs du dépôt d'origine, dont des notes qui restaient bloquées et une piste du mixer
-  impossible à supprimer. Le détail est dans le [CHANGELOG](CHANGELOG.md).
-
-Au premier lancement, GLStudio copie vos réglages Lemon Studio s'il en trouve. Il ne fait que les copier : les
-originaux ne sont ni déplacés ni modifiés.
+GreenLemonStudio (GLStudio) is a free and open-source digital audio workstation (DAW) written in Rust. It is a
+**fork of [Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)** by ItsAlphaNeon and the Lemon Studio
+contributors: the audio engine, instruments, effects, arranger and mixer all come from there. GLStudio adds an AI
+assistant, a new look and a safety net for your projects.
 
 > [!WARNING]
-> GLStudio repose sur Lemon Studio, qui est encore en pré-alpha. Gardez des copies de vos projets.
+> GLStudio is built on Lemon Studio, which is still **pre-alpha**. Keep backups of your projects.
 
-### Installer
+## ✨ Highlights
 
-Téléchargez `GreenLemonStudio-1.0.1.dmg` depuis la page [Releases](../../releases), ouvrez-le et glissez
-GreenLemonStudio dans Applications. L'application n'est pas signée. Au premier lancement, faites un clic droit puis
-**Ouvrir**, ou autorisez-la dans Réglages Système → Confidentialité et sécurité.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### Utiliser l'assistant IA
+🤖 **Music AI assistant**<br>
+Drums, melody, chords, bass/808 or a full beat from one sentence. Preview first, insert in one key, undo in one
+step.
 
-1. **Choisir un fournisseur** (une seule fois).
-   - **Apple (local)**, le choix par défaut : rien à installer, rien à payer, tout reste sur le Mac. Il faut
-     macOS 26 ou plus récent, un Mac Apple silicon et Apple Intelligence activée dans **Réglages Système ▸ Apple
-     Intelligence et Siri**. Le premier usage peut attendre que le Mac ait fini de télécharger le modèle.
-   - **Claude** (en ligne, payant à l'usage) : créez une clé API sur
-     [console.anthropic.com](https://console.anthropic.com/), puis collez-la dans le champ **Clé API** de
-     l'assistant. Elle est rangée dans le Trousseau macOS ; **Oublier la clé** l'efface.
-   - **Ollama** (gratuit, tout reste sur le Mac) : installez [Ollama](https://ollama.com/), puis dans un terminal
-     `ollama pull llama3.1`. Choisissez **Ollama (local)** dans l'assistant. L'adresse par défaut
-     (`http://localhost:11434`) convient dans la plupart des cas.
-2. **Ouvrir l'assistant** : **Cmd+I**, ou le menu **TOOLS ▸ AI assistant...**
-3. **Décrire ce que vous voulez** dans **Demande**, par exemple « trap sombre en la mineur, 140 BPM ».
-4. **Choisir le mode** et la longueur (**Mesures** : 1, 2, 4 ou 8).
-   - Créer : **Batterie**, **Mélodie**, **Accords**, **Basse / 808**, **Beat complet**.
-   - Partir du pattern ouvert : **Variation**, **Continuer**, **Harmoniser**, **Humaniser** (décale un peu le
-     rythme et les vélocités, comme un vrai musicien).
-5. **Entrée** lance la génération. L'aperçu s'affiche dans la fenêtre. **Entrée** encore l'insère dans un
-   nouveau pattern ; **Effacer** le jette pour réessayer ; **Échap** ferme.
-6. Le résultat ne vous plaît pas après l'insertion ? **Cmd+Z** l'annule d'un coup.
+</td>
+<td width="50%" valign="top">
 
-Le modèle d'Apple est petit : il donne de bonnes idées pour 1 à 4 mesures, et lit peu de notes à la fois
-(Variation, Continuer et Harmoniser demandent un pattern court). Humaniser ne fait appel à aucun modèle.
-Avec Claude, **Opus** donne les meilleurs résultats, **Haiku** répond le plus vite. Avec Ollama, un modèle plus
-gros (par exemple `llama3.1:70b`) écrit de meilleures idées, mais demande beaucoup de mémoire.
+🍎 **Apple Intelligence built in**<br>
+The default AI runs on your Mac: free, offline, no API key, nothing to install. Claude and Ollama are optional.
 
-### Compiler depuis les sources
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-Il faut [Rust](https://rustup.rs/) stable (1.89 ou plus récent).
+🫧 **Liquid Glass**<br>
+Floating windows are slightly translucent, with a subtle sheen. Follows macOS "Reduce transparency".
+
+</td>
+<td valign="top">
+
+🎞️ **Animated wallpapers**<br>
+Loop a video (MP4, MOV, WebM, MKV…) or a GIF behind your windows, with adjustable blur and veil.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+🎨 **Five new themes**<br>
+Rose pâle, Rose nuit, Clair, Sombre and Green Lemon. The original themes are still there.
+
+</td>
+<td valign="top">
+
+💾 **Autosave and crash recovery**<br>
+Your project is saved every 5 minutes. After a crash, GLStudio offers to reopen your unsaved work.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+🎹 **A complete studio**<br>
+Arranger, piano roll, instrument rack, mixer and effects, all from Lemon Studio.
+
+</td>
+<td valign="top">
+
+🐞 **Bug fixes**<br>
+Stuck notes, a mixer track that could not be deleted and more. See the [CHANGELOG](CHANGELOG.md).
+
+</td>
+</tr>
+</table>
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/screenshot-arranger.webp" alt="Arranger"><br><sub><b>Arranger</b>: lay out your patterns and audio</sub></td>
+<td align="center" width="50%"><img src="docs/assets/screenshot-piano-roll.webp" alt="Piano roll"><br><sub><b>Piano roll</b>: write and edit notes</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/assets/screenshot-mixer.webp" alt="Mixer"><br><sub><b>Mixer</b>: tracks, effects and routing</sub></td>
+<td align="center"><img src="docs/assets/screenshot-instrument-rack.webp" alt="Instrument rack"><br><sub><b>Instrument rack</b>: your sounds and the step sequencer</sub></td>
+</tr>
+</table>
+
+<sub>Screenshots of the Lemon Studio interface that GLStudio is built on.</sub>
+
+## 📦 Installation
+
+**Requirements:** a Mac with Apple silicon (M1 or later). For the Apple Intelligence assistant: macOS 26 or later
+with Apple Intelligence turned on.
+
+1. Download the **`.dmg`** file from the [latest release](https://github.com/overclocker972/GreenLemonStudio/releases/latest).
+2. Open it and drag **GreenLemonStudio** to **Applications**.
+3. Launch it from Applications or Launchpad.
+
+<details>
+<summary><b>macOS says it "can't verify" the app?</b></summary>
+
+<br>
+
+GreenLemonStudio is free and not signed with a paid Apple developer certificate, so macOS asks for confirmation the
+first time:
+
+1. Try to open the app once, then click **Done**.
+2. Open **System Settings ▸ Privacy & Security**, scroll down and click **Open Anyway** next to GreenLemonStudio.
+3. Confirm. You only need to do this once.
+
+You can also right-click the app in Applications and choose **Open**.
+
+</details>
+
+<details>
+<summary><b>Want animated video wallpapers?</b></summary>
+
+<br>
+
+Videos are decoded by [`ffmpeg`](https://ffmpeg.org/), which is optional. Install it with
+[Homebrew](https://brew.sh/):
 
 ```bash
-git clone https://github.com/overclocker972/GreenLemonStudio.git
-cd GreenLemonStudio
-cargo run -p lemonstudio --release      # compile puis lance le programme glstudio
+brew install ffmpeg
 ```
 
-Le binaire produit est `target/release/glstudio`. Le paquet Cargo s'appelle toujours `lemonstudio` pour rester proche
-du dépôt d'origine. Les tests, l'organisation du code et les outils sont décrits dans
-[docs/development.md](docs/development.md).
+Without it, still pictures (PNG, JPEG) work as wallpapers.
 
-### Licence et crédits
-
-- GreenLemonStudio est distribué sous la [GNU General Public License](LICENSE), version 3 ou (à votre choix) toute
-  version ultérieure, **sans aucune garantie**.
-- Copyright (C) 2026 ItsAlphaNeon et les contributeurs de Lemon Studio. Modifications : Copyright (C) 2026
-  overclocker972. Chaque fichier source nomme ses auteurs dans son en-tête.
-- Les composants tiers gardent leurs droits et leurs licences : voir
-  [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
-- L'auteur de Lemon Studio demande que son code ne soit pas utilisé dans ArtCraft. C'est une demande, pas une
-  condition de la licence.
-
-### Marques
-
-FL Studio est une marque d'Image-Line Software. GreenLemonStudio est un projet indépendant : il n'est **ni affilié à
-Image-Line ni à FL Studio**, ni soutenu ou approuvé par eux. FL Studio et le format `.flp` ne sont cités que pour
-décrire l'interopérabilité. VST et ASIO sont des marques déposées de Steinberg Media Technologies GmbH. Lemon Studio
-appartient à ses auteurs ; GreenLemonStudio n'est pas un projet officiel de Lemon Studio.
-
----
-
-## English
-
-GreenLemonStudio (GLStudio) is a free and open-source digital audio workstation written in Rust. It is a **fork of
-[Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)**, made by ItsAlphaNeon and the Lemon Studio contributors.
-The audio engine, instruments, effects, playlist and mixer all come from Lemon Studio. GLStudio adds:
-
-- **A music AI assistant** (Cmd+I). It generates drums, a melody, chords, a bass/808 line or a full beat. It can also
-  make a variation of the current pattern, continue, harmonize or humanize it. You preview the result before it goes
-  into a new pattern, and Cmd+Z undoes the insert in one step. By default it uses **Apple Intelligence**, the model
-  built into the Mac: free, offline, no key, nothing to install. Claude (online, API key) and a local Ollama are
-  also available. The API key lives in the macOS Keychain (or in `ANTHROPIC_API_KEY`) and is never written to a file. Requests run on
-  their own thread, so audio never blocks.
-- **Liquid Glass.** Floating windows are slightly translucent, with a subtle sheen. You can turn it off in the
-  settings, and it follows macOS "Reduce transparency".
-- **Imported animated wallpapers.** A video (MP4, MOV, WebM, MKV…) or a GIF loops behind the windows, with adjustable
-  blur and veil. Videos need [`ffmpeg`](https://ffmpeg.org/) (`brew install ffmpeg`); still pictures (PNG, JPEG) work
-  without it.
-- **GLStudio themes** ("Rose pâle", "Rose nuit", "Clair", "Sombre", "Green Lemon"). The original themes are still there.
-- **Autosave every 5 minutes and crash recovery.** After a crash, GLStudio offers to reopen your unsaved work.
-- **Fixes** for several bugs from the original repository, such as stuck notes and a mixer track that could not be
-  deleted. The [CHANGELOG](CHANGELOG.md) lists them all.
+</details>
 
 On first launch, GLStudio copies your Lemon Studio settings if it finds them. The originals are never moved or
 changed.
 
-> [!WARNING]
-> GLStudio is built on Lemon Studio, which is still pre-alpha. Keep backups of your projects.
+## 🚀 Getting started
 
-### Install
+1. **Open GreenLemonStudio.** An empty project is ready.
+2. **Press <kbd>⌘</kbd> <kbd>I</kbd>** to open the AI assistant.
+3. **Type an idea**, for example *"dark trap in A minor, 140 BPM"*, pick **Beat complet** and press
+   <kbd>Enter</kbd>.
+4. **Listen to the preview**, then press <kbd>Enter</kbd> again to insert it into a new pattern.
+5. **Press <kbd>Space</kbd>** to play. Open the piano roll (<kbd>F7</kbd>) to edit the notes and the mixer
+   (<kbd>F9</kbd>) to add effects.
+6. **Save** with <kbd>⌘</kbd> <kbd>S</kbd> and **export** to audio with <kbd>⌘</kbd> <kbd>R</kbd>.
 
-Download `GreenLemonStudio-1.0.1.dmg` from the [Releases](../../releases) page, open it and drag GreenLemonStudio to
-Applications. The app isn't signed. The first time, right-click it and choose **Open**, or allow it in System
-Settings → Privacy & Security.
+## 🤖 The AI assistant
 
-### Using the AI assistant
+Open it with <kbd>⌘</kbd> <kbd>I</kbd> or **TOOLS ▸ AI assistant...**
 
-1. **Pick a provider** (once).
-   - **Apple (local)**, the default: nothing to install, nothing to pay, nothing leaves your Mac. It needs macOS 26
-     or later, an Apple silicon Mac and Apple Intelligence turned on in **System Settings ▸ Apple Intelligence &
-     Siri**. The first use may wait until the Mac has finished downloading the model.
-   - **Claude** (online, pay per use): create an API key at [console.anthropic.com](https://console.anthropic.com/)
-     and paste it into the assistant's **Clé API** field. It is stored in the macOS Keychain; **Oublier la clé**
-     removes it.
-   - **Ollama** (free, nothing leaves your Mac): install [Ollama](https://ollama.com/), then run
-     `ollama pull llama3.1` in a terminal. Choose **Ollama (local)** in the assistant. The default address
-     (`http://localhost:11434`) is usually right.
-2. **Open the assistant**: **Cmd+I**, or **TOOLS ▸ AI assistant...**
-3. **Describe what you want** in **Demande**, for example "dark trap in A minor, 140 BPM".
-4. **Pick a mode** and a length (**Mesures**: 1, 2, 4 or 8 bars).
-   - Create: **Batterie** (drums), **Mélodie** (melody), **Accords** (chords), **Basse / 808**, **Beat complet**
-     (full beat).
-   - Start from the open pattern: **Variation**, **Continuer** (continue), **Harmoniser** (harmonize),
-     **Humaniser** (humanize: small timing and velocity changes, like a real player).
-5. **Enter** generates. The preview shows in the window. **Enter** again inserts it into a new pattern;
-   **Effacer** (clear) drops it so you can try again; **Esc** closes.
-6. Changed your mind after inserting? **Cmd+Z** undoes it in one step.
+### Pick a provider (once)
 
-Apple's model is small: it has good ideas for 1 to 4 bars and reads few notes at a time (Variation, Continuer and
-Harmoniser need a short pattern). Humaniser uses no model at all.
-With Claude, **Opus** gives the best results and **Haiku** is the fastest. With Ollama, a bigger model (such as
-`llama3.1:70b`) writes better ideas but needs a lot of memory.
+| Provider | Price | Where it runs | What you need |
+|---|---|---|---|
+| 🍎 **Apple (local)**, the default | Free | On your Mac, offline | macOS 26+, Apple silicon, Apple Intelligence turned on in **System Settings ▸ Apple Intelligence & Siri** |
+| ✳️ **Claude** | Pay per use | Online | An API key from [console.anthropic.com](https://console.anthropic.com/), pasted into the **Clé API** field |
+| 🦙 **Ollama** | Free | On your Mac | [Ollama](https://ollama.com/) installed, then `ollama pull llama3.1` |
 
-### Build from source
+- The first use of the Apple model may wait until the Mac has finished downloading it.
+- The Claude key is stored in the **macOS Keychain** (or read from `ANTHROPIC_API_KEY`), never in a file.
+  **Oublier la clé** removes it.
+- Ollama's default address (`http://localhost:11434`) is usually right.
 
-You need stable [Rust](https://rustup.rs/) (1.89 or newer).
+### Modes
+
+| Create from scratch | Work on the open pattern |
+|---|---|
+| 🥁 **Batterie**: drums | 🔀 **Variation**: a new take on it |
+| 🎶 **Mélodie**: a melody | ➡️ **Continuer**: what comes next |
+| 🎹 **Accords**: chords | 🎼 **Harmoniser**: add a harmony |
+| 🔊 **Basse / 808**: a bass line | 🤏 **Humaniser**: small timing and velocity changes, like a real player |
+| 🔥 **Beat complet**: everything at once | |
+
+Choose the length with **Mesures**: 1, 2, 4 or 8 bars.
+
+### How it works
+
+1. Describe what you want in **Demande**.
+2. <kbd>Enter</kbd> generates. The preview shows in the window.
+3. <kbd>Enter</kbd> again inserts it into a **new pattern**. **Effacer** drops it so you can try again.
+   <kbd>Esc</kbd> closes.
+4. Changed your mind? <kbd>⌘</kbd> <kbd>Z</kbd> undoes the insert in one step.
+
+> [!TIP]
+> Apple's model is small: it has its best ideas on 1 to 4 bars, and Variation, Continuer and Harmoniser work best on a
+> short pattern. Humaniser uses no model at all. With Claude, **Opus** gives the best results and **Haiku** is the
+> fastest. With Ollama, a bigger model (such as `llama3.1:70b`) writes better ideas but needs a lot of memory.
+
+AI requests run on their own thread: **the audio never stops** while the assistant thinks.
+
+## ⌨️ Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| Play / stop | <kbd>Space</kbd> |
+| AI assistant | <kbd>⌘</kbd> <kbd>I</kbd> |
+| Wait for input (was <kbd>⌘</kbd> <kbd>I</kbd> in Lemon Studio) | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>I</kbd> |
+| Undo / redo | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> |
+| Open / save / save as | <kbd>⌘</kbd> <kbd>O</kbd> / <kbd>⌘</kbd> <kbd>S</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> |
+| Export audio | <kbd>⌘</kbd> <kbd>R</kbd> |
+| Arranger / instrument rack / piano roll | <kbd>F5</kbd> / <kbd>F6</kbd> / <kbd>F7</kbd> |
+| Mixer / browser | <kbd>F9</kbd> / <kbd>⌥</kbd> <kbd>F8</kbd> |
+| Tap tempo | <kbd>⌘</kbd> <kbd>F5</kbd> |
+
+## ❓ FAQ
+
+<details>
+<summary><b>Is it really free?</b></summary>
+
+<br>
+
+Yes. GreenLemonStudio is free software under the GPL. The default AI (Apple Intelligence) and Ollama are free too.
+Only Claude is paid, by Anthropic, per use, and only if you choose it.
+
+</details>
+
+<details>
+<summary><b>Does my music leave my Mac?</b></summary>
+
+<br>
+
+Not with Apple (local) or Ollama: everything stays on your Mac. With Claude, your request and the notes of the
+current pattern are sent to Anthropic to generate the result.
+
+</details>
+
+<details>
+<summary><b>The Apple provider says it is not available.</b></summary>
+
+<br>
+
+Check that you have macOS 26 or later, an Apple silicon Mac, and Apple Intelligence turned on in **System Settings ▸
+Apple Intelligence & Siri**. Right after turning it on, the Mac may still be downloading the model: wait a few
+minutes and try again. You can switch to Claude or Ollama meanwhile.
+
+</details>
+
+<details>
+<summary><b>Can I open my Lemon Studio projects?</b></summary>
+
+<br>
+
+Yes. GLStudio is a fork of Lemon Studio and opens the same projects. Your Lemon Studio settings are copied on first
+launch, never moved.
+
+</details>
+
+<details>
+<summary><b>GLStudio crashed. Did I lose my work?</b></summary>
+
+<br>
+
+Probably not. GLStudio autosaves every 5 minutes, and on the next launch it offers to open the latest autosave.
+
+</details>
+
+<details>
+<summary><b>Is there a Windows or Intel Mac version?</b></summary>
+
+<br>
+
+Not yet. The releases are built for Macs with Apple silicon. You can try [building from source](#-build-from-source)
+on other systems, but they are not tested.
+
+</details>
+
+## 🆕 What's new
+
+| Version | Highlights |
+|---|---|
+| **1.0.2** | **Apple Intelligence** is the default AI: free, offline, no API key. |
+| **1.0.1** | **TOOLS ▸ AI assistant...** menu entry. |
+| **1.0.0** | First release: AI assistant, Liquid Glass, animated wallpapers, GLStudio themes, crash recovery, bug fixes. |
+
+The full list is in the [CHANGELOG](CHANGELOG.md).
+
+## 🔨 Build from source
+
+You need stable [Rust](https://rustup.rs/) (1.89 or newer) and the Xcode Command Line Tools.
 
 ```bash
 git clone https://github.com/overclocker972/GreenLemonStudio.git
@@ -187,7 +323,16 @@ cargo run -p lemonstudio --release      # builds and runs the glstudio program
 The program is built as `target/release/glstudio`. The Cargo package is still called `lemonstudio`, so the fork stays
 close to the original. Tests, the code layout and the tools are covered in [docs/development.md](docs/development.md).
 
-### License and credits
+## 🤝 Contributing
+
+Contributions are welcome!
+
+- 🐞 Found a bug? [Open an issue](https://github.com/overclocker972/GreenLemonStudio/issues/new).
+- 🔧 Want to code? Fork the repo, create a branch, run the tests, then open a Pull Request.
+
+If you like GreenLemonStudio, a ⭐ on the repo helps other people find it.
+
+## 📄 License and credits
 
 - GreenLemonStudio is free software under the [GNU General Public License](LICENSE), version 3 or (at your option) any
   later version. It comes **without any warranty**.
@@ -201,5 +346,6 @@ close to the original. Tests, the code layout and the tools are covered in [docs
 
 FL Studio is a trademark of Image-Line Software. GreenLemonStudio is an independent project and is **not affiliated
 with, sponsored by or endorsed by Image-Line or FL Studio**. FL Studio and its `.flp` format are referred to only to
-describe interoperability. VST and ASIO are registered trademarks of Steinberg Media Technologies GmbH. Lemon Studio
-belongs to its authors, and GreenLemonStudio is not an official Lemon Studio project.
+describe interoperability. VST and ASIO are registered trademarks of Steinberg Media Technologies GmbH. Apple, Mac,
+macOS and Apple Intelligence are trademarks of Apple Inc. Lemon Studio belongs to its authors, and GreenLemonStudio is
+not an official Lemon Studio project.
